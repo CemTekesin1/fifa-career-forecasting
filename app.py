@@ -154,17 +154,26 @@ def render_fifa_card_3yr(
     final_ovr = int(round(pred_ovrs[-1]))
     delta_3yr = pred_ovrs[-1] - last_ovr
     if final_ovr >= 85:
-        bg = "linear-gradient(145deg, #2b2210 0%, #c9a23f 48%, #f6e27a 100%)"
-        fg = "#1c1507"
-        border = "#ffe88a"
+        bg = "linear-gradient(145deg, #0b0b0d 0%, #232328 52%, #42424a 100%)"
+        fg = "#ffffff"
+        border = "#e4e4e7"
+        stat_bg = "rgba(255,255,255,0.12)"
+        hr_col = "rgba(255,255,255,0.22)"
+        hbox_bg = "rgba(255,255,255,0.14)"
     elif final_ovr >= 75:
-        bg = "linear-gradient(145deg, #1b3048 0%, #3d6b99 50%, #9ac2e6 100%)"
-        fg = "#0d1b2a"
-        border = "#b8dcff"
+        bg = "linear-gradient(145deg, #e5e7eb 0%, #f9fafb 55%, #ffffff 100%)"
+        fg = "#111111"
+        border = "#18181b"
+        stat_bg = "rgba(0,0,0,0.06)"
+        hr_col = "rgba(0,0,0,0.18)"
+        hbox_bg = "#18181b"
     else:
-        bg = "linear-gradient(145deg, #3c3f44 0%, #9aa0a6 55%, #dfe3e8 100%)"
-        fg = "#1d2024"
-        border = "#eef1f4"
+        bg = "linear-gradient(145deg, #52525b 0%, #a1a1aa 55%, #e4e4e7 100%)"
+        fg = "#111111"
+        border = "#27272a"
+        stat_bg = "rgba(255,255,255,0.32)"
+        hr_col = "rgba(0,0,0,0.2)"
+        hbox_bg = "#18181b"
 
     sign = "+" if delta_3yr >= 0 else ""
     badge_color = TREND_COLORS[trend_idx]
@@ -177,7 +186,7 @@ def render_fifa_card_3yr(
         if actual_ovrs is not None:
             act_line = f'<div style="font-size:10px; opacity:0.9;">Gerçek: <b>{actual_ovrs[idx_h]}</b></div>'
         horizon_boxes.append(
-            f'<div style="flex:1; text-align:center; background:rgba(0,0,0,0.16); color:#fff; '
+            f'<div style="flex:1; text-align:center; background:{hbox_bg}; color:#fff; '
             f'border-radius:10px; padding:6px 4px;">'
             f'<div style="font-size:10px; font-weight:700; opacity:0.85;">FC {yr}</div>'
             f'<div style="font-size:20px; font-weight:900; line-height:1.15;">{po:.1f}</div>'
@@ -227,7 +236,7 @@ def render_fifa_card_3yr(
             <div style="font-size:12px; opacity:0.85;">Yaş: {age} → {age + 3}</div>
           </div>
         </div>
-        <hr style="border:none; border-top:1.5px solid rgba(0,0,0,0.2); margin:10px 0 8px 0;">
+        <hr style="border:none; border-top:1.5px solid {hr_col}; margin:10px 0 8px 0;">
         <div style="text-align:center; font-size:19px; font-weight:900; text-transform:uppercase;">
           {name}
         </div>
@@ -237,7 +246,7 @@ def render_fifa_card_3yr(
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           {horizon_html}
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 14px; background:rgba(255,255,255,0.28);
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 14px; background:{stat_bg};
                     border-radius:12px; padding:7px 10px;">
           {stats_html}
         </div>
@@ -266,15 +275,15 @@ def render_3yr_plot(
     x_tg = np.arange(len(input_seasons), len(input_seasons) + len(target_seasons))
 
     # Real past
-    axes[0].plot(x_in, input_overalls, marker="o", linewidth=2.6, markersize=8, color="#1f4e79", label="Gerçek Geçmiş")
+    axes[0].plot(x_in, input_overalls, marker="o", linewidth=2.6, markersize=8, color="#111111", label="Gerçek Geçmiş")
     # 3-Year Forecast
     x_conn = np.concatenate([[x_in[-1]], x_tg])
     y_conn = np.concatenate([[input_overalls[-1]], pred_ovrs])
-    axes[0].plot(x_conn, y_conn, linestyle="--", marker="*", markersize=11, linewidth=2.5, color="#e67e22", label="3 Yıllık Tahmin")
+    axes[0].plot(x_conn, y_conn, linestyle="--", marker="*", markersize=11, linewidth=2.5, color="#52525b", label="3 Yıllık Tahmin")
 
     # Uncertainty cone (empirical horizon MAE ~ 1.4, 2.0, 2.5)
     unc = np.array([0.0, 1.4, 2.0, 2.5])
-    axes[0].fill_between(x_conn, y_conn - unc, y_conn + unc, color="#e67e22", alpha=0.14, label="Tahmin Belirsizlik Bandı")
+    axes[0].fill_between(x_conn, y_conn - unc, y_conn + unc, color="#71717a", alpha=0.16, label="Tahmin Belirsizlik Bandı")
 
     # Real future (when verifying FC 25-26-27 on Test Set!)
     if actual_ovrs is not None:
@@ -301,7 +310,7 @@ def render_3yr_plot(
 
     # Right panel: Attention Weights (or Trend Probabilities)
     if attn is not None:
-        axes[1].bar(in_labels, attn * 100.0, color="#2c5f8a", alpha=0.9, edgecolor="white")
+        axes[1].bar(in_labels, attn * 100.0, color="#18181b", alpha=0.9, edgecolor="white")
         for idx_a, w in enumerate(attn * 100.0):
             axes[1].text(idx_a, w + 1.5, f"%{w:.1f}", ha="center", fontweight="bold", fontsize=9.5)
         axes[1].set_ylim(0, max(60, float(np.max(attn) * 100.0) + 14))

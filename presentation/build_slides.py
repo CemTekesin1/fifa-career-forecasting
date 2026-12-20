@@ -25,13 +25,21 @@ FIG_DIR = OUT_DIR / "figures"
 PRES_DIR = PROJECT_ROOT / "presentation"
 PRES_DIR.mkdir(parents=True, exist_ok=True)
 
-NAVY = RGBColor(0x14, 0x2B, 0x47)
-BLUE = RGBColor(0x1F, 0x4E, 0x79)
-GOLD = RGBColor(0xD4, 0xA0, 0x17)
+BLACK = RGBColor(0x11, 0x11, 0x11)
+CHARCOAL = RGBColor(0x2B, 0x2B, 0x2B)
+SILVER = RGBColor(0xD4, 0xD4, 0xD8)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
-DARK_TEXT = RGBColor(0x1E, 0x24, 0x2B)
-GREEN = RGBColor(0x1E, 0x84, 0x49)
-SOFT_BLUE = RGBColor(0xE8, 0xF0, 0xF8)
+DARK_TEXT = RGBColor(0x18, 0x18, 0x1B)
+ACCENT_GRAY = RGBColor(0x40, 0x40, 0x45)
+SOFT_GRAY = RGBColor(0xF2, 0xF2, 0xF4)
+HIGHLIGHT_BG = RGBColor(0xE4, 0xE4, 0xE7)
+
+# Keep variable aliases mapped to pure monochrome Black & White palette
+NAVY = BLACK
+BLUE = CHARCOAL
+GOLD = SILVER
+GREEN = CHARCOAL
+SOFT_BLUE = SOFT_GRAY
 
 
 def add_header(slide, section_tag: str, title: str, slide_num: int):
@@ -179,35 +187,35 @@ def main():
     p2 = tf.add_paragraph()
     p2.text = "FIFA 15 – EA FC 27 (13 Sezon) Gerçek Verileriyle: EA FC 25–27 Doğrulaması ve Canlı EA FC 28–30 Gelecek Öngörüsü"
     p2.font.size = Pt(15.5)
-    p2.font.color.rgb = RGBColor(0xD0, 0xDC, 0xEA)
+    p2.font.color.rgb = SILVER
 
     tb_lbl = s1.shapes.add_textbox(Inches(0.8), Inches(4.12), Inches(11.7), Inches(0.4))
     p = tb_lbl.text_frame.paragraphs[0]
     p.text = "GRUP ÜYELERİ VE GÖREV DAĞILIMI"
     p.font.size = Pt(13)
     p.font.bold = True
-    p.font.color.rgb = GOLD
+    p.font.color.rgb = WHITE
 
     tbl = s1.shapes.add_table(3, 3, Inches(0.8), Inches(4.58), Inches(11.7), Inches(2.0)).table
     tbl.columns[0].width = Inches(3.2)
     tbl.columns[1].width = Inches(2.2)
     tbl.columns[2].width = Inches(6.3)
     for c, h in enumerate(["Ad – Soyad", "Öğrenci No", "Proje İçi Görev Dağılımı"]):
-        style_cell(tbl.cell(0, c), h, 12.5, True, NAVY, GOLD)
+        style_cell(tbl.cell(0, c), h, 12.5, True, BLACK, WHITE)
 
     members = [
-        ("[Üye 1 Ad Soyad]", "[Öğrenci No 1]", "13 sezonluk veri birleştirme, 3→3 sekans tasarımı, 7 PyTorch mimarisi (Seq2Seq/Attention), eğitim ve canlı Gradio demo"),
-        ("[Üye 2 Ad Soyad]", "[Öğrenci No 2]", "Literatür taraması, EDA analizleri, ufuk bazlı hata analizi, teknik rapor, GitHub dokümantasyonu ve sunum"),
+        ("Cem Tekeşin", "24120205048", "13 sezonluk veri birleştirme, 3→3 sekans tasarımı, 7 PyTorch mimarisi (Seq2Seq/Attention), eğitim ve canlı Gradio demo"),
+        ("Mehmet Emin Utkucu", "24120205071", "Literatür taraması, EDA analizleri, ufuk bazlı hata analizi, teknik rapor, GitHub dokümantasyonu ve sunum"),
     ]
     for r_i, row_vals in enumerate(members, start=1):
         for c_i, val in enumerate(row_vals):
-            style_cell(tbl.cell(r_i, c_i), val, 11.8, color=WHITE, fill_rgb=BLUE)
+            style_cell(tbl.cell(r_i, c_i), val, 11.8, color=WHITE, fill_rgb=CHARCOAL)
 
     tb_foot = s1.shapes.add_textbox(Inches(0.8), Inches(6.85), Inches(11.7), Inches(0.4))
     p = tb_foot.text_frame.paragraphs[0]
     p.text = "14. Hafta Sunumu • Canlı Gradio Demo Uygulaması ile   |   Slayt 1 / 10"
     p.font.size = Pt(11.5)
-    p.font.color.rgb = RGBColor(0xA8, 0xBC, 0xD0)
+    p.font.color.rgb = SILVER
 
     # ==================================================================
     # SLIDE 2: Problem Definition & 13-Season Harmonized Dataset
@@ -397,7 +405,7 @@ def main():
 
     for r_i, r in enumerate(results, start=1):
         is_best = (r["model_key"] == best_key)
-        bg_c = RGBColor(0xD9, 0xF2, 0xE3) if is_best else (SOFT_BLUE if r_i % 2 == 0 else WHITE)
+        bg_c = HIGHLIGHT_BG if is_best else (SOFT_GRAY if r_i % 2 == 0 else WHITE)
         vals = [
             r["model_name"] + (" ★" if is_best else ""),
             f"{r['test_mae_y1']:.2f}",
@@ -413,7 +421,7 @@ def main():
                 v,
                 10.5,
                 bold=(is_best or c_i == 0),
-                color=GREEN if is_best else DARK_TEXT,
+                color=BLACK if is_best else DARK_TEXT,
                 fill_rgb=bg_c,
                 align=PP_ALIGN.CENTER if c_i > 0 else PP_ALIGN.LEFT,
             )

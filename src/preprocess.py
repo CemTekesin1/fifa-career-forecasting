@@ -292,10 +292,10 @@ def plot_eda(df: pd.DataFrame, splits: dict):
     fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.5), dpi=180)
 
     ver_counts = df.groupby("fifa_version")["player_id"].count()
-    bar_cols = ["#1f4e79" if v <= 24 else "#d4a017" for v in ver_counts.index]
+    bar_cols = ["#18181b" if v <= 24 else "#71717a" for v in ver_counts.index]
     axes[0].bar(ver_counts.index.astype(str), ver_counts.values, color=bar_cols, edgecolor="white")
     axes[0].set_title("13 Sezonluk Oyuncu Sayısı (FIFA 15–FC 27)")
-    axes[0].set_xlabel("Sürüm (Altın: Yeni FC 25–27)")
+    axes[0].set_xlabel("Sürüm (Gri: Yeni FC 25–27)")
     axes[0].set_ylabel("Kayıt Sayısı")
     axes[0].set_ylim(0, ver_counts.max() * 1.15)
 

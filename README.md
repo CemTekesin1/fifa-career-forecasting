@@ -91,5 +91,5 @@ python app.py   # -> http://127.0.0.1:7860
 
 | Ad – Soyad | Öğrenci No | Görev Dağılımı |
 |---|---|---|
-| `[Üye 1 Ad Soyad]` | `[Öğrenci No 1]` | 13 sezonluk veri birleştirme, 3→3 sekans tasarımı, 7 PyTorch mimarisi (Seq2Seq/Attention), eğitim ve canlı Gradio demo |
-| `[Üye 2 Ad Soyad]` | `[Öğrenci No 2]` | Literatür taraması, EDA analizleri, ufuk bazlı hata analizi, teknik rapor, GitHub dokümantasyonu ve sunum |
+| **Cem Tekeşin** | `24120205048` | 13 sezonluk veri birleştirme, 3→3 sekans tasarımı, 7 PyTorch mimarisi (Seq2Seq/Attention), eğitim ve canlı Gradio demo |
+| **Mehmet Emin Utkucu** | `24120205071` | Literatür taraması, EDA analizleri, ufuk bazlı hata analizi, teknik rapor, GitHub dokümantasyonu ve sunum |
