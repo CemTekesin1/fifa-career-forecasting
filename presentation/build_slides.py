@@ -499,8 +499,8 @@ def main():
         s10, 0.5, 1.42, 3.9, 3.25,
         "1. EA FC 28–29–30 Gelecek Tahmini",
         "• Gerçek FC 25–26–27 verilerinden 3 yıllık gelecek öngörüsü (9.190 aktif oyuncu)\n"
-        "• Lamine Yamal, Arda Güler, Kenan Yıldız, Mbappé, Haaland anlık arama\n"
-        "• Dinamik 3 yıllık EA FC kartı + belirsizlik bandı + Attention ağırlıkları",
+        "• Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Greenwood, Salah, Kane anlık arama\n"
+        "• Dinamik 3 yıllık altın EA FC kartı + belirsizlik bandı + Attention ağırlıkları",
     )
     add_card_box(
         s10, 4.7, 1.42, 3.9, 3.25,

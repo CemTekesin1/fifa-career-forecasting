@@ -3,8 +3,8 @@
 **Derin Öğrenme Dersi Dönem Projesi**  
 **13 ardışık sezon (FIFA 15 – EA Sports FC 27)** verisini birleştirerek **çok adımlı (3→3 Multi-Horizon)** derin öğrenme mimarileriyle bir futbolcunun gelecek **3 sezonluk Overall reyting yörüngesini ($\Delta\text{OVR}_{t+1, t+2, t+3}$)** ve **3 yıllık kariyer trendini (Düşüş / Stabil / Yükseliş)** tahmin eden uçtan uca **Multi-Task** sistem.
 
-- **Bilimsel Test (Gerçek Doğrulama):** `FIFA 22–24` girdisiyle modelin hiç görmediği gerçek **EA FC 25, EA FC 26 ve EA FC 27** puanlarının tahmini ve karşılaştırması.
-- **Canlı Demo (Gelecek Öngörüsü):** Gerçek `EA FC 25–27` girdisiyle **EA FC 28, EA FC 29 ve EA FC 30** kariyer eğrisi ve dinamik 3 yıllık EA FC kartı üretimi (*Lamine Yamal, Arda Güler, Kenan Yıldız, Mbappé, Haaland* dahil).
+- **Bilimsel Test (Gerçek Doğrulama):** `FIFA 22–24` girdisiyle modelin hiç görmediği gerçek **EA FC 25, EA FC 26 ve EA FC 27** puanlarının tahmini ve karşılaştırması (*Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Salah, Kane* dahil).
+- **Canlı Demo (Gelecek Öngörüsü):** Gerçek `EA FC 25–27` girdisiyle **EA FC 28, EA FC 29 ve EA FC 30** kariyer eğrisi ve dinamik 3 yıllık altın EA FC kartı üretimi (*Mason Greenwood, Lamine Yamal, Kenan Yıldız, Arda Güler, Mbappé, Osimhen, Salah, Kane* dahil).
 
 ---
 

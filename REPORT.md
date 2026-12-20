@@ -58,14 +58,21 @@ Optimizasyon: `AdamW` ($\text{lr}=1.5\times10^{-3}$, $\text{weight\_decay}=10^{-
 - **Yaş ve Pozisyon Analizi (FC 27):** En yüksek hata genç oyuncularda (`≤21 yaş: MAE 3.24` — ani çıkışlar), en düşük hata zirve ve veteran gruplarında (`26–29: 2.39`, `30+: 2.35`) gözlenmiştir. Savunma oyuncuları (`2.47`) hücum oyuncularına (`2.67`) göre daha öngörülebilirdir.
 - **Karışıklık Matrisi:** GRU modeli Düşüş sınıfında `%57.3`, Yükseliş sınıfında `%56.4` yakalama oranı (Recall) sağlamış; zıt sınıfları karıştırma oranı düşük kalmıştır (`%14.8–17.0`).
 - **Seq2Seq Cross-Attention:** Ortalama sezon odak ağırlıkları `FIFA 22: %23.5 → FIFA 23: %33.0 → EA FC 24: %43.5` şeklinde son sezona doğru artarken, **Yükseliş** sınıfında en son sezona (`%47.5`), **Düşüş** sınıfında ise 3 sezonun tamamına daha dengeli ağırlık dağıtmıştır.
-- **Gerçek Yıldız Örnekleri (`FIFA 22–24 → Gerçek vs. Tahmin FC 25–27`):**
+- **Gerçek Yıldız Örnekleri (`FIFA 22–24 → Gerçek vs. Tahmin FC 25–27`, GRU):**
   - *Cristiano Ronaldo (38y):* Gerçek `[86, 85, 84]` vs Tahmin `[85.1, 84.2, 83.2]` (`Düşüş/Düşüş`)
-  - *M. Salah (31y):* Gerçek `[89, 91, 87]` vs Tahmin `[88.5, 87.8, 86.9]` (`Düşüş/Düşüş`)
-  - *Rúben Dias (26y):* Gerçek `[88, 86, 87]` vs Tahmin `[88.5, 87.8, 87.0]` (`Düşüş/Düşüş`)
+  - *L. Messi (36y):* Gerçek `[88, 86, 89]` vs Tahmin `[89.2, 88.3, 87.2]` (`Düşüş/Stabil`)
   - *K. Mbappé (24y):* Gerçek `[91, 91, 91]` vs Tahmin `[91.1, 91.0, 90.7]` (`Stabil/Stabil`)
-  - *F. Kadıoğlu (23y):* Gerçek `[81, 79, 80]` vs Tahmin `[77.8, 78.4, 78.7]` (`Yükseliş/Yükseliş`)
+  - *V. Osimhen (24y):* Gerçek `[87, 87, 85]` vs Tahmin `[87.9, 87.6, 87.0]` (`Düşüş/Düşüş`)
+  - *D. Vlahović (23y):* Gerçek `[84, 82, 81]` vs Tahmin `[83.2, 83.3, 83.1]` (`Stabil/Düşüş`)
+  - *M. Salah (31y):* Gerçek `[89, 91, 87]` vs Tahmin `[88.5, 87.8, 86.9]` (`Düşüş/Düşüş`)
+  - *H. Kane (29y):* Gerçek `[90, 89, 90]` vs Tahmin `[89.5, 88.8, 87.8]` (`Düşüş/Stabil`)
+- **Canlı Gelecek Öngörüleri (`EA FC 25–27 → EA FC 28–30`):**
+  - *Mason Greenwood (24y, `79→82→83`):* `82.8 → 82.4 → 82.0` *(FIFA 23'te oyunda olmadığı için doğrudan FC 25–27 → 28–30 gelecek penceresinde değerlendirilmiştir)*
+  - *Lamine Yamal (19y, `81→89→90`):* `90.8 → 91.5 → 91.9` (`Yükseliş`)
+  - *Kenan Yıldız (20y, `80→80→83`):* `83.4 → 83.6 → 83.6` (`Yükseliş`)
+  - *Arda Güler (22y, `79→77→77`):* `76.8 → 76.5 → 76.2` (`Düşüş`)
 
 ---
 
 ## 6. Canlı Demo ve Sonuç
-`app.py` (Gradio) arayüzü; (1) **EA FC 28–30** canlı gelecek tahmini (*Lamine Yamal, Arda Güler, Kenan Yıldız, Mbappé, Haaland* dahil), (2) **EA FC 25–27** gerçek test doğrulaması ve (3) etkileşimli **What-If** oyuncu simülatörü ile 7 mimari arasında anlık karşılaştırma olanağı sunar.
+`app.py` (Gradio) arayüzü; (1) **EA FC 28–30** canlı gelecek tahmini (*Mason Greenwood, Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Salah, Kane, Lamine Yamal, Kenan Yıldız, Arda Güler* dahil), (2) **EA FC 25–27** gerçek test doğrulaması ve (3) etkileşimli **What-If** oyuncu simülatörü ile 7 mimari arasında anlık karşılaştırma olanağı sunar.

@@ -475,11 +475,11 @@ def simulate_custom_player(
 
 def build_demo() -> gr.Blocks:
     default_future = next(
-        (c for c in BACKEND.future_choices if "Yamal" in c or "Güler" in c or "Mbappé" in c),
+        (c for c in BACKEND.future_choices if "Mbappé" in c or "Osimhen" in c or "Vlahović" in c),
         BACKEND.future_choices[0],
     )
     default_test = next(
-        (c for c in BACKEND.test_choices if "Bellingham" in c or "Haaland" in c or "Mbappé" in c),
+        (c for c in BACKEND.test_choices if "Cristiano Ronaldo" in c or "Mbappé" in c or "Osimhen" in c),
         BACKEND.test_choices[0],
     )
     default_model = BACKEND.default_model
@@ -497,7 +497,7 @@ def build_demo() -> gr.Blocks:
             # TAB 1: Live EA FC 28-29-30 Forecast from real FC 25-26-27
             with gr.Tab("🔮 EA FC 28–29–30 Gelecek Tahmini (Canlı Demo)"):
                 gr.Markdown(
-                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini (*Lamine Yamal, Arda Güler, Kenan Yıldız, Mbappé, Haaland* dahil):"
+                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini (*Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Mason Greenwood, Salah, Kane* dahil):"
                 )
                 with gr.Row():
                     f_player = gr.Dropdown(
