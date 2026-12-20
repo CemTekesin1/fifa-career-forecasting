@@ -1,0 +1,71 @@
+# Teknik Rapor: Çok Adımlı Derin Öğrenme (Seq2Seq & Attention) ile 3 Yıllık Futbolcu Kariyer ve EA FC Reyting Tahmini
+
+## 1. Problem Tanımı ve Önemi
+Modern futbolda oyuncu izleme (scouting) ve çok yıllık sözleşme stratejileri, bir sporcunun yalnızca ertesi yılki değil **gelecek 3 sezondaki performans yörüngesini** öngörmeyi gerektirir. Genç yaşlardaki gelişim ivmesi, 26–29 yaş arası zirve kararlılığı ve 30 yaş sonrası fiziksel düşüş, tek sezonluk statik modellerle değil **çok değişkenli ardışık zaman serisi** mimarileriyle doğru yakalanabilir.
+
+Bu çalışma iki tamamlayıcı hedefi tek bir uçtan uca sistemde birleştirir:
+1. **Bilimsel Kör Test (Gerçek Doğrulama):** `FIFA 22 → 23 → EA FC 24` geçmişine bakarak modelin hiç görmediği 3 gerçek sezonu (**EA FC 25, EA FC 26, EA FC 27**) tahmin etmek ve gerçek EA Sports reytingleriyle nicel olarak doğrulamak.
+2. **Canlı Gelecek Öngörüsü (2027 Demo):** Güncel gerçek `EA FC 25 → 26 → 27` geçmişine bakarak **EA FC 28, EA FC 29 ve EA FC 30** kariyer yörüngelerini üretmek.
+
+---
+
+## 2. 13 Sezonluk Birleşik Veri Seti ve Ön İşleme
+- **Kaynak Entegrasyonu:** FIFA 15–24 (`180.021` kayıt), EA FC 25 (`16.161`), EA FC 26 (`18.405`) ve EA FC 27 (`17.849` erkek futbolcu) veri setleri ortak EA/SoFIFA `player_id` anahtarı üzerinden tek şemada birleştirilmiştir: **232.436** oyuncu-sezon satırı, **62.345** benzersiz oyuncu, **13 ardışık sezon**.
+- **Şema Harmonizasyonu ve Temizleme:**
+  - Farklı kaynaklardaki anlık tarih kesimlerinden doğan ±1 yaş tutarsızlıkları oyuncu bazlı medyan ofset (`age = round(median(age - version) + version)`) ile giderilerek her sezonda kesin +1 yaş artışı sağlanmıştır.
+  - Eksik boy/kilo değerleri oyuncunun kendi geçmiş sezonlarından (`ffill/bfill`), diğer eksik değerler yalnızca eğitim dönemi ($\le$ FIFA 23) medyanlarından doldurulmuştur.
+  - Öznel scout puanı olan `potential` yerine tüm 13 sezonda ortak bulunan **58 nesnel öznitelik** (34 detaylı teknik/fiziksel beceri, 6 kart statı, yaş, boy/kilo, zayıf ayak, beceri hareketi, pozisyon grubu, yıllık $\Delta$ ivmeleri) kullanılmıştır.
+- **Sızıntısız 3→3 Zamansal Ayrım (Temporal Embargo):**
+  - **Eğitim** (`t ∈ {17, 18, 19, 20}`, hedefler `18–23`): **20.615** sekans (Düşüş %32.8 / Stabil %35.3 / Yükseliş %32.0).
+  - **Doğrulama** (`t = 21`, hedefler `22–24`): **5.192** sekans (Düşüş %30.8 / Stabil %34.9 / Yükseliş %34.3).
+  - **Test** (`t = 24`, girdi `22–24` → gerçek hedefler **`FC 25, 26, 27`**): **5.126** sekans (Düşüş %27.9 / Stabil %34.7 / Yükseliş %37.4).
+  - **Canlı Gelecek Penceresi** (`t = 27`, girdi `25–27` → tahmin **`FC 28, 29, 30`**): **9.190** oyuncu.
+
+---
+
+## 3. Mimari Tasarım ve Çok-Görevli Eğitim
+Aynı deneysel düzenekte **7 derin öğrenme mimarisi** ve **Naive Baseline ($\Delta=0$)** kıyaslanmıştır:
+1. **MLP Baseline:** Düzleştirilmiş ($3\times 58=174$) vektör üzerinde 2 katmanlı ileri beslemeli ağ.
+2. **Vanilla RNN / LSTM / GRU:** 2 katmanlı tekrarlayan mimariler (`hidden_dim=96`).
+3. **BiLSTM + Attention:** Çift yönlü 2 katmanlı LSTM + Bahdanau tipi Additive Temporal Attention.
+4. **Seq2Seq Encoder–Decoder + Cross-Attention:** BiLSTM kodlayıcı + 3 gelecek yıl ($k=1,2,3$) boyunca otoregresif olarak açılan `LSTMCell` kod çözücü; her gelecek adımda geçmiş 3 sezona dinamik Bahdanau Cross-Attention uygular.
+5. **Temporal Transformer:** Öğrenilebilir konumsal kodlama + 4-başlı 2 katmanlı Transformer Encoder + dikkat havuzlaması.
+
+**Çok-Görevli Kayıp Fonksiyonu:**
+$$\mathcal{L} = \mathcal{L}_{\text{SmoothL1}}(\hat{\Delta}_{1..3}, \Delta_{1..3}) + 1.0 \cdot \mathcal{L}_{\text{WeightedCE}}(\hat{y}_{\text{trend}}, y_{\text{trend}})$$
+Optimizasyon: `AdamW` ($\text{lr}=1.5\times10^{-3}$, $\text{weight\_decay}=10^{-4}$), `ReduceLROnPlateau` ($\times 0.5$), gradyan kırpma (`1.0`), batch `256`, erken durdurma (`patience=7`), sabit `seed=42`.
+
+---
+
+## 4. Gerçek EA FC 25–26–27 Test Sonuçları
+
+| Model | Parametre | FC 25 (+1) MAE ↓ | FC 26 (+2) MAE ↓ | FC 27 (+3) MAE ↓ | Ort. MAE ↓ | R² (Δ3 Yıl) ↑ | 3 Yıl Macro-F1 ↑ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Naive Baseline ($\Delta=0$) | 0 | 1.45 | 2.32 | 2.86 | 2.212 | -0.029 | %17.2 |
+| MLP Baseline | 48.326 | 1.47 | 2.20 | 2.64 | 2.104 | 0.188 | %46.5 |
+| Vanilla RNN | 38.742 | 1.44 | 2.16 | 2.59 | 2.062 | 0.209 | %46.4 |
+| LSTM | 139.542 | 1.45 | 2.18 | 2.59 | 2.072 | 0.206 | %44.9 |
+| **GRU ★** | 105.942 | 1.44 | 2.17 | 2.60 | 2.068 | 0.200 | **%48.0** |
+| BiLSTM + Attention | 434.503 | 1.45 | 2.18 | 2.62 | 2.081 | 0.197 | %46.6 |
+| **Seq2Seq + Attention** | 613.013 | 1.44 | 2.16 | 2.60 | 2.065 | **0.211** | %47.1 |
+| Temporal Transformer | 179.911 | 1.44 | 2.17 | 2.61 | 2.075 | 0.187 | %48.0 |
+
+---
+
+## 5. Hata Analizi, Ufuk Kazanımı ve Attention Bulguları
+- **Ufuk Büyüme Kazanımı:** +1 yılda (FC 25) Naive Baseline (`1.45`) ile derin öğrenme (`1.44`) birbirine yakınken, ufuk +3 yıla (FC 27) uzadığında derin öğrenme belirgin biçimde ayrışır (`2.86 → 2.59–2.60` MAE; $R^2_{\Delta 3}: -0.029 \rightarrow +0.211$; 3 yıllık Macro-F1: `%17.2 → %48.0`).
+- **Sıralı Mimari Üstünlüğü:** Tüm ardışık modeller (RNN, LSTM, GRU, Seq2Seq, BiLSTM+Attention, Transformer) düzleştirilmiş MLP tabanını (`2.104` MAE) geride bırakmıştır.
+- **Yaş ve Pozisyon Analizi (FC 27):** En yüksek hata genç oyuncularda (`≤21 yaş: MAE 3.24` — ani çıkışlar), en düşük hata zirve ve veteran gruplarında (`26–29: 2.39`, `30+: 2.35`) gözlenmiştir. Savunma oyuncuları (`2.47`) hücum oyuncularına (`2.67`) göre daha öngörülebilirdir.
+- **Karışıklık Matrisi:** GRU modeli Düşüş sınıfında `%57.3`, Yükseliş sınıfında `%56.4` yakalama oranı (Recall) sağlamış; zıt sınıfları karıştırma oranı düşük kalmıştır (`%14.8–17.0`).
+- **Seq2Seq Cross-Attention:** Ortalama sezon odak ağırlıkları `FIFA 22: %23.5 → FIFA 23: %33.0 → EA FC 24: %43.5` şeklinde son sezona doğru artarken, **Yükseliş** sınıfında en son sezona (`%47.5`), **Düşüş** sınıfında ise 3 sezonun tamamına daha dengeli ağırlık dağıtmıştır.
+- **Gerçek Yıldız Örnekleri (`FIFA 22–24 → Gerçek vs. Tahmin FC 25–27`):**
+  - *Cristiano Ronaldo (38y):* Gerçek `[86, 85, 84]` vs Tahmin `[85.1, 84.2, 83.2]` (`Düşüş/Düşüş`)
+  - *M. Salah (31y):* Gerçek `[89, 91, 87]` vs Tahmin `[88.5, 87.8, 86.9]` (`Düşüş/Düşüş`)
+  - *Rúben Dias (26y):* Gerçek `[88, 86, 87]` vs Tahmin `[88.5, 87.8, 87.0]` (`Düşüş/Düşüş`)
+  - *K. Mbappé (24y):* Gerçek `[91, 91, 91]` vs Tahmin `[91.1, 91.0, 90.7]` (`Stabil/Stabil`)
+  - *F. Kadıoğlu (23y):* Gerçek `[81, 79, 80]` vs Tahmin `[77.8, 78.4, 78.7]` (`Yükseliş/Yükseliş`)
+
+---
+
+## 6. Canlı Demo ve Sonuç
+`app.py` (Gradio) arayüzü; (1) **EA FC 28–30** canlı gelecek tahmini (*Lamine Yamal, Arda Güler, Kenan Yıldız, Mbappé, Haaland* dahil), (2) **EA FC 25–27** gerçek test doğrulaması ve (3) etkileşimli **What-If** oyuncu simülatörü ile 7 mimari arasında anlık karşılaştırma olanağı sunar.
