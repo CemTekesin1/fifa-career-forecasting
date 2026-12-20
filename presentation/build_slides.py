@@ -450,13 +450,13 @@ def main():
     )
 
     # ==================================================================
-    # SLIDE 9: Real Star Forecasts on Unseen FC 25-26-27 Test Set
+    # SLIDE 9: Real Star Forecasts on Unseen FC 25-26-27 Test Set + FC 28-30 Highlights
     # ==================================================================
     s9 = prs.slides.add_slide(blank)
     add_header(s9, "5. Demo / Uygulama", "Gerçek Test Verisi: FIFA 22–24 → Gerçek vs. Tahmin FC 25–26–27", 9)
 
-    stars = err_rep["notable_stars"][:8]
-    tbl_st = s9.shapes.add_table(len(stars) + 1, 6, Inches(0.45), Inches(1.32), Inches(12.4), Inches(4.15)).table
+    stars = err_rep["notable_stars"][:7]
+    tbl_st = s9.shapes.add_table(len(stars) + 1, 6, Inches(0.45), Inches(1.3), Inches(12.4), Inches(3.85)).table
     st_w = [2.25, 0.85, 2.2, 2.55, 2.75, 1.8]
     for c, w in enumerate(st_w):
         tbl_st.columns[c].width = Inches(w)
@@ -476,10 +476,17 @@ def main():
             style_cell(tbl_st.cell(r_i, c_i), v, 10.8, bold=(c_i in (0, 3, 4)), fill_rgb=bg_c,
                        align=PP_ALIGN.CENTER if c_i >= 1 else PP_ALIGN.LEFT)
 
+    fut_hl = err_rep.get("future_28_30_highlights", [])
+    hl_lines = "   |   ".join(
+        f"{fh['short_name']} ({fh['age_27']}y, FC 25–27: {'→'.join(map(str, fh['history_25_27']))}): "
+        f"FC 28–30 → {' → '.join(f'{x:.1f}' for x in fh['pred_28_30'])}"
+        for fh in fut_hl
+    )
     add_card_box(
-        s9, 0.45, 5.72, 12.4, 1.35,
-        "Uçtan Uca Tekrar Üretilebilir Kod Ortamı (GitHub)",
-        "Python 3.12 + PyTorch + Scikit-Learn + Gradio. Tüm adımlar (download_data.py, download_fc25_27.py, merge_datasets.py, preprocess.py, train.py, evaluate.py, app.py) sabit seed=42 ile tek komutla tekrar üretilebilir şekilde düzenlenmiştir.",
+        s9, 0.45, 5.42, 12.4, 1.7,
+        "Canlı EA FC 28–29–30 Gelecek Öngörüleri (Gerçek FC 25–27 Girdisiyle — Mason Greenwood Dahil)",
+        f"{hl_lines}\n"
+        "(Not: Mason Greenwood FIFA 23'te oyunda yer almadığı için 22–24 test penceresi yerine doğrudan güncel FC 25–27 → FC 28–30 gelecek tahminine alınmıştır.)",
     )
 
     # ==================================================================

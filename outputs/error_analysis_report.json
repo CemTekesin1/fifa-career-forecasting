@@ -325,29 +325,79 @@
       "avg_err": 1.78
     },
     {
-      "player_id": 208128,
-      "short_name": "H. Çalhanoğlu",
-      "club_name": "Inter",
-      "age_24": 29,
-      "position": "CM",
+      "player_id": 231747,
+      "short_name": "K. Mbappé",
+      "club_name": "Paris Saint Germain",
+      "age_24": 24,
+      "position": "ST",
       "history_22_24": [
-        82,
-        84,
-        85
+        91,
+        91,
+        91
       ],
       "actual_25_27": [
-        86,
-        86,
+        91,
+        91,
+        91
+      ],
+      "pred_25_27": [
+        91.1,
+        91.0,
+        90.7
+      ],
+      "pred_trend": "Stabil",
+      "true_trend": "Stabil",
+      "avg_err": 0.14
+    },
+    {
+      "player_id": 232293,
+      "short_name": "V. Osimhen",
+      "club_name": "Napoli",
+      "age_24": 24,
+      "position": "ST",
+      "history_22_24": [
+        80,
+        83,
+        88
+      ],
+      "actual_25_27": [
+        87,
+        87,
         85
       ],
       "pred_25_27": [
-        84.3,
-        83.5,
-        82.4
+        87.9,
+        87.6,
+        87.0
       ],
       "pred_trend": "Düşüş",
-      "true_trend": "Stabil",
-      "avg_err": 2.27
+      "true_trend": "Düşüş",
+      "avg_err": 1.17
+    },
+    {
+      "player_id": 246430,
+      "short_name": "D. Vlahović",
+      "club_name": "Juventus",
+      "age_24": 23,
+      "position": "ST",
+      "history_22_24": [
+        78,
+        84,
+        83
+      ],
+      "actual_25_27": [
+        84,
+        82,
+        81
+      ],
+      "pred_25_27": [
+        83.2,
+        83.3,
+        83.1
+      ],
+      "pred_trend": "Stabil",
+      "true_trend": "Düşüş",
+      "avg_err": 1.37
     },
     {
       "player_id": 209331,
@@ -375,79 +425,54 @@
       "avg_err": 1.3
     },
     {
-      "player_id": 231747,
-      "short_name": "K. Mbappé",
-      "club_name": "Paris Saint Germain",
-      "age_24": 24,
+      "player_id": 202126,
+      "short_name": "H. Kane",
+      "club_name": "FC Bayern München",
+      "age_24": 29,
       "position": "ST",
       "history_22_24": [
-        91,
-        91,
-        91
-      ],
-      "actual_25_27": [
-        91,
-        91,
-        91
-      ],
-      "pred_25_27": [
-        91.1,
-        91.0,
-        90.7
-      ],
-      "pred_trend": "Stabil",
-      "true_trend": "Stabil",
-      "avg_err": 0.14
-    },
-    {
-      "player_id": 235152,
-      "short_name": "F. Kadıoğlu",
-      "club_name": "Fenerbahçe",
-      "age_24": 23,
-      "position": "RB",
-      "history_22_24": [
-        71,
-        73,
-        77
-      ],
-      "actual_25_27": [
-        81,
-        79,
-        80
-      ],
-      "pred_25_27": [
-        77.8,
-        78.4,
-        78.7
-      ],
-      "pred_trend": "Yükseliş",
-      "true_trend": "Yükseliş",
-      "avg_err": 1.73
-    },
-    {
-      "player_id": 238794,
-      "short_name": "Vini Jr.",
-      "club_name": "Real Madrid",
-      "age_24": 22,
-      "position": "LW",
-      "history_22_24": [
-        80,
-        86,
-        89
+        90,
+        89,
+        90
       ],
       "actual_25_27": [
         90,
         89,
-        89
+        90
       ],
       "pred_25_27": [
-        89.1,
-        88.9,
-        88.6
+        89.5,
+        88.8,
+        87.8
       ],
       "pred_trend": "Düşüş",
       "true_trend": "Stabil",
-      "avg_err": 0.48
+      "avg_err": 0.99
+    },
+    {
+      "player_id": 252371,
+      "short_name": "J. Bellingham",
+      "club_name": "Real Madrid",
+      "age_24": 20,
+      "position": "CM",
+      "history_22_24": [
+        79,
+        84,
+        86
+      ],
+      "actual_25_27": [
+        90,
+        90,
+        90
+      ],
+      "pred_25_27": [
+        86.2,
+        86.3,
+        86.1
+      ],
+      "pred_trend": "Stabil",
+      "true_trend": "Yükseliş",
+      "avg_err": 3.79
     },
     {
       "player_id": 239085,
@@ -475,104 +500,91 @@
       "avg_err": 0.51
     },
     {
-      "player_id": 239818,
-      "short_name": "Rúben Dias",
-      "club_name": "Manchester City",
-      "age_24": 26,
-      "position": "CB",
+      "player_id": 235152,
+      "short_name": "F. Kadıoğlu",
+      "club_name": "Fenerbahçe",
+      "age_24": 23,
+      "position": "RB",
       "history_22_24": [
-        87,
-        88,
-        89
+        71,
+        73,
+        77
       ],
       "actual_25_27": [
-        88,
-        86,
-        87
-      ],
-      "pred_25_27": [
-        88.5,
-        87.8,
-        87.0
-      ],
-      "pred_trend": "Düşüş",
-      "true_trend": "Düşüş",
-      "avg_err": 0.76
-    },
-    {
-      "player_id": 246669,
-      "short_name": "B. Saka",
-      "club_name": "Arsenal",
-      "age_24": 21,
-      "position": "RW",
-      "history_22_24": [
-        80,
-        82,
-        86
-      ],
-      "actual_25_27": [
-        87,
-        88,
-        87
-      ],
-      "pred_25_27": [
-        86.1,
-        85.9,
-        85.6
-      ],
-      "pred_trend": "Düşüş",
-      "true_trend": "Stabil",
-      "avg_err": 1.46
-    },
-    {
-      "player_id": 251854,
-      "short_name": "Pedri",
-      "club_name": "FC Barcelona",
-      "age_24": 20,
-      "position": "CM",
-      "history_22_24": [
         81,
-        85,
-        86
+        79,
+        80
       ],
-      "actual_25_27": [
-        86,
+      "pred_25_27": [
+        77.8,
+        78.4,
+        78.7
+      ],
+      "pred_trend": "Yükseliş",
+      "true_trend": "Yükseliş",
+      "avg_err": 1.73
+    }
+  ],
+  "future_28_30_highlights": [
+    {
+      "short_name": "Mason Greenwood",
+      "age_27": 24,
+      "history_25_27": [
+        79,
+        82,
+        83
+      ],
+      "pred_28_30": [
+        82.8,
+        82.4,
+        82.0
+      ],
+      "pred_trend": "Düşüş"
+    },
+    {
+      "short_name": "Lamine Yamal",
+      "age_27": 19,
+      "history_25_27": [
+        81,
         89,
         90
       ],
-      "pred_25_27": [
-        86.0,
-        85.9,
-        85.6
+      "pred_28_30": [
+        90.8,
+        91.5,
+        91.9
       ],
-      "pred_trend": "Düşüş",
-      "true_trend": "Yükseliş",
-      "avg_err": 2.53
+      "pred_trend": "Yükseliş"
     },
     {
-      "player_id": 252371,
-      "short_name": "J. Bellingham",
-      "club_name": "Real Madrid",
-      "age_24": 20,
-      "position": "CM",
-      "history_22_24": [
+      "short_name": "Kenan Yıldız",
+      "age_27": 20,
+      "history_25_27": [
+        80,
+        80,
+        83
+      ],
+      "pred_28_30": [
+        83.4,
+        83.6,
+        83.6
+      ],
+      "pred_trend": "Yükseliş"
+    },
+    {
+      "short_name": "Arda Güler",
+      "age_27": 22,
+      "history_25_27": [
         79,
-        84,
-        86
+        77,
+        77
       ],
-      "actual_25_27": [
-        90,
-        90,
-        90
+      "pred_28_30": [
+        76.8,
+        76.5,
+        76.2
       ],
-      "pred_25_27": [
-        86.2,
-        86.3,
-        86.1
-      ],
-      "pred_trend": "Stabil",
-      "true_trend": "Yükseliş",
-      "avg_err": 3.79
+      "pred_trend": "Düşüş"
     }
   ]
 }

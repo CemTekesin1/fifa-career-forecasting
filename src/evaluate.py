@@ -268,26 +268,27 @@ def main():
             "err_fc27": round(float(abs_err_3yr[idx]), 2),
         })
 
-    star_pids = {
-        231747: "K. Mbappé",
-        239085: "E. Haaland",
-        252371: "J. Bellingham",
-        238794: "Vini Jr.",
-        208128: "H. Çalhanoğlu",
-        235152: "F. Kadıoğlu",
-        246669: "B. Saka",
-        209331: "M. Salah",
-        251854: "Pedri",
-        239818: "Rúben Dias",
-        158023: "L. Messi",
-        20801: "Cristiano Ronaldo",
-    }
+    star_order = [
+        (20801, "Cristiano Ronaldo"),
+        (158023, "L. Messi"),
+        (231747, "K. Mbappé"),
+        (232293, "V. Osimhen"),
+        (246430, "D. Vlahović"),
+        (209331, "M. Salah"),
+        (202126, "H. Kane"),
+        (252371, "J. Bellingham"),
+        (239085, "E. Haaland"),
+        (235152, "F. Kadıoğlu"),
+    ]
+    pid_to_idx = {m["player_id"]: i for i, m in enumerate(test_meta)}
     star_cases = []
-    for i, m in enumerate(test_meta):
-        if m["player_id"] in star_pids:
+    for pid, display_name in star_order:
+        if pid in pid_to_idx:
+            i = pid_to_idx[pid]
+            m = test_meta[i]
             star_cases.append({
-                "player_id": m["player_id"],
-                "short_name": star_pids[m["player_id"]],
+                "player_id": pid,
+                "short_name": display_name,
                 "club_name": m["club_name"],
                 "age_24": m["age_last"],
                 "position": m["position"],
@@ -299,6 +300,34 @@ def main():
                 "avg_err": round(float(abs_err_avg[i]), 2),
             })
 
+    # Also compute live FC 28-30 highlight forecasts (incl. Mason Greenwood, Yamal, Arda Güler, Kenan Yıldız)
+    import torch
+    from models import build_model
+    with open(PROC_DIR / "future28_30_meta.json", "r", encoding="utf-8") as f:
+        fut_meta = json.load(f)
+    X_fut = npz_data["X_future28_30"]
+    ckpt = torch.load(OUT_DIR / "models" / f"{best_key}.pt", map_location="cpu", weights_only=True)
+    best_model = build_model(best_key, input_dim=ckpt["input_dim"], seq_len=ckpt["seq_len"], horizon=ckpt.get("horizon", 3))
+    best_model.load_state_dict(ckpt["state_dict"])
+    best_model.eval()
+    fut_pid_to_idx = {m["player_id"]: i for i, m in enumerate(fut_meta)}
+    future_highlights = []
+    for pid, label in [(246147, "Mason Greenwood"), (277643, "Lamine Yamal"), (270673, "Kenan Yıldız"), (268438, "Arda Güler")]:
+        if pid in fut_pid_to_idx:
+            idx_f = fut_pid_to_idx[pid]
+            fm = fut_meta[idx_f]
+            with torch.no_grad():
+                p_d, logits_f, _ = best_model(torch.from_numpy(X_fut[idx_f : idx_f + 1]))
+            p_o = [round(float(np.clip(fm["last_ovr"] + d, 40.0, 99.0)), 1) for d in p_d.squeeze(0).numpy()]
+            tr = CLASS_SHORT[int(torch.argmax(logits_f, dim=-1).item())]
+            future_highlights.append({
+                "short_name": label,
+                "age_27": fm["age_last"],
+                "history_25_27": fm["input_overalls"],
+                "pred_28_30": p_o,
+                "pred_trend": tr,
+            })
+
     report = {
         "best_model_key": best_key,
         "best_model_name": best_name,
@@ -308,6 +337,7 @@ def main():
         "mean_attention_weights_pct": [round(float(w), 2) for w in (attn_weights.mean(axis=0) * 100.0)],
         "worst_10_errors": worst_cases,
         "notable_stars": star_cases,
+        "future_28_30_highlights": future_highlights,
     }
     with open(OUT_DIR / "error_analysis_report.json", "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
