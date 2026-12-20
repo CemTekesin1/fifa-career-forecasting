@@ -42,6 +42,17 @@ GREEN = CHARCOAL
 SOFT_BLUE = SOFT_GRAY
 
 
+def add_slide_number(slide, slide_num: int, total: int = 10, dark_bg: bool = False):
+    """Consistent bottom-right slide number on every slide."""
+    tb_num = slide.shapes.add_textbox(Inches(11.95), Inches(7.08), Inches(1.1), Inches(0.32))
+    p = tb_num.text_frame.paragraphs[0]
+    p.alignment = PP_ALIGN.RIGHT
+    p.text = f"{slide_num} / {total}"
+    p.font.size = Pt(11.5)
+    p.font.bold = True
+    p.font.color.rgb = SILVER if dark_bg else ACCENT_GRAY
+
+
 def add_header(slide, section_tag: str, title: str, slide_num: int):
     bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(1.05))
     bar.fill.solid()
@@ -53,27 +64,21 @@ def add_header(slide, section_tag: str, title: str, slide_num: int):
     strip.fill.fore_color.rgb = GOLD
     strip.line.fill.background()
 
-    tb_tag = slide.shapes.add_textbox(Inches(0.5), Inches(0.1), Inches(10), Inches(0.3))
+    tb_tag = slide.shapes.add_textbox(Inches(0.5), Inches(0.1), Inches(12.2), Inches(0.3))
     p = tb_tag.text_frame.paragraphs[0]
     p.text = section_tag.upper()
     p.font.size = Pt(11)
     p.font.bold = True
     p.font.color.rgb = GOLD
 
-    tb_title = slide.shapes.add_textbox(Inches(0.5), Inches(0.36), Inches(11.5), Inches(0.6))
+    tb_title = slide.shapes.add_textbox(Inches(0.5), Inches(0.36), Inches(12.3), Inches(0.6))
     p = tb_title.text_frame.paragraphs[0]
     p.text = title
     p.font.size = Pt(23)
     p.font.bold = True
     p.font.color.rgb = WHITE
 
-    tb_num = slide.shapes.add_textbox(Inches(12.1), Inches(0.32), Inches(0.9), Inches(0.45))
-    p = tb_num.text_frame.paragraphs[0]
-    p.alignment = PP_ALIGN.RIGHT
-    p.text = f"{slide_num} / 10"
-    p.font.size = Pt(14)
-    p.font.bold = True
-    p.font.color.rgb = GOLD
+    add_slide_number(slide, slide_num, total=10, dark_bg=False)
 
 
 def add_bullets(slide, left, top, width, height, items: list[tuple[str, str]], font_size=13.0):
@@ -211,11 +216,12 @@ def main():
         for c_i, val in enumerate(row_vals):
             style_cell(tbl.cell(r_i, c_i), val, 11.8, color=WHITE, fill_rgb=CHARCOAL)
 
-    tb_foot = s1.shapes.add_textbox(Inches(0.8), Inches(6.85), Inches(11.7), Inches(0.4))
+    tb_foot = s1.shapes.add_textbox(Inches(0.8), Inches(7.04), Inches(10.5), Inches(0.35))
     p = tb_foot.text_frame.paragraphs[0]
-    p.text = "14. Hafta Sunumu • Canlı Gradio Demo Uygulaması ile   |   Slayt 1 / 10"
+    p.text = "Derin Öğrenme Dönem Projesi  •  FIFA 15 – EA Sports FC 27  •  Canlı Demo Uygulaması"
     p.font.size = Pt(11.5)
     p.font.color.rgb = SILVER
+    add_slide_number(s1, 1, total=10, dark_bg=True)
 
     # ==================================================================
     # SLIDE 2: Problem Definition & 13-Season Harmonized Dataset
@@ -233,7 +239,7 @@ def main():
         ],
         font_size=12.5,
     )
-    s2.shapes.add_picture(str(FIG_DIR / "01_eda_dataset_overview.png"), Inches(0.45), Inches(3.82), width=Inches(12.4))
+    s2.shapes.add_picture(str(FIG_DIR / "01_eda_dataset_overview.png"), Inches(0.9), Inches(3.82), height=Inches(3.2))
 
     # ==================================================================
     # SLIDE 3: Related Work (Literature Review)
@@ -274,7 +280,7 @@ def main():
             style_cell(tbl_s3.cell(r_i, c_i), val, 11.3, bold=(c_i == 0), fill_rgb=bg_c)
 
     add_card_box(
-        s3, 0.5, 6.08, 12.3, 1.05,
+        s3, 0.5, 5.95, 12.3, 1.05,
         "Literatürdeki Boşluk ve Projemizin Özgün Katkısı",
         "Mevcut FIFA çalışmalarının neredeyse tamamı tek yıllık statik veri veya 1 adım ileri tahmin yapar. Projemiz 13 sezonu (FIFA 15–FC 27) birleştirip 3 yıllık çok adımlı öngörüde 7 derin öğrenme mimarisini gerçek FC 25–26–27 verileri üzerinde kör testle kıyaslamaktadır.",
     )
@@ -426,7 +432,7 @@ def main():
                 align=PP_ALIGN.CENTER if c_i > 0 else PP_ALIGN.LEFT,
             )
 
-    s7.shapes.add_picture(str(FIG_DIR / "04_model_comparison.png"), Inches(1.25), Inches(4.35), width=Inches(10.8))
+    s7.shapes.add_picture(str(FIG_DIR / "04_model_comparison.png"), Inches(2.9), Inches(4.32), height=Inches(2.72))
 
     # ==================================================================
     # SLIDE 8: Error Analysis, Horizon Gain & Attention
@@ -434,8 +440,8 @@ def main():
     s8 = prs.slides.add_slide(blank)
     add_header(s8, "4. Elde Edilen Sonuçlar", "3 Yıllık Hata Analizi, Ufuk Kazanımı ve Attention Yorumlaması", 8)
 
-    s8.shapes.add_picture(str(FIG_DIR / "05_confusion_and_scatter.png"), Inches(0.45), Inches(1.2), width=Inches(7.75))
-    s8.shapes.add_picture(str(FIG_DIR / "06_error_and_attention_analysis.png"), Inches(0.45), Inches(4.62), width=Inches(12.4))
+    s8.shapes.add_picture(str(FIG_DIR / "05_confusion_and_scatter.png"), Inches(0.45), Inches(1.2), height=Inches(3.15))
+    s8.shapes.add_picture(str(FIG_DIR / "06_error_and_attention_analysis.png"), Inches(2.0), Inches(4.48), height=Inches(2.58))
 
     w_pct = err_rep["mean_attention_weights_pct"]
     naive_r = next(r for r in results if r["model_key"] == "naive")
@@ -483,7 +489,7 @@ def main():
         for fh in fut_hl
     )
     add_card_box(
-        s9, 0.45, 5.42, 12.4, 1.7,
+        s9, 0.45, 5.38, 12.4, 1.62,
         "Canlı EA FC 28–29–30 Gelecek Öngörüleri (Gerçek FC 25–27 Girdisiyle — Mason Greenwood Dahil)",
         f"{hl_lines}\n"
         "(Not: Mason Greenwood FIFA 23'te oyunda yer almadığı için 22–24 test penceresi yerine doğrudan güncel FC 25–27 → FC 28–30 gelecek tahminine alınmıştır.)",
@@ -517,7 +523,7 @@ def main():
         "• Gerçek zamanlı PyTorch çıkarımı (<10 ms)",
     )
 
-    qa = s10.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.5), Inches(5.05), Inches(12.3), Inches(1.9))
+    qa = s10.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.5), Inches(4.95), Inches(12.3), Inches(1.9))
     qa.fill.solid()
     qa.fill.fore_color.rgb = NAVY
     qa.line.color.rgb = GOLD
