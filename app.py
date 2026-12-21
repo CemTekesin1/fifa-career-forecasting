@@ -154,42 +154,51 @@ def render_fifa_card_3yr(
     final_ovr = int(round(pred_ovrs[-1]))
     delta_3yr = pred_ovrs[-1] - last_ovr
     if final_ovr >= 85:
-        bg = "linear-gradient(145deg, #8a6412 0%, #d4af37 46%, #f9e784 100%)"
-        fg = "#1c1404"
+        bg = "linear-gradient(145deg, #b88a1e 0%, #e4be48 48%, #fbe98e 100%)"
+        fg = "#1a1203"
         border = "#fff1a8"
-        stat_bg = "rgba(255,255,255,0.28)"
-        hr_col = "rgba(28,20,4,0.22)"
+        stat_bg = "#1c1506"
+        stat_border = "rgba(255,241,168,0.55)"
+        stat_val_col = "#ffffff"
+        stat_lbl_col = "#f9e784"
+        hr_col = "rgba(26,18,3,0.28)"
         hbox_bg = "#1c1506"
     elif final_ovr >= 75:
-        bg = "linear-gradient(145deg, #b68d23 0%, #e4c24d 52%, #f6e18b 100%)"
-        fg = "#1c1404"
+        bg = "linear-gradient(145deg, #c79c28 0%, #ecd065 52%, #fbf0a8 100%)"
+        fg = "#1a1203"
         border = "#fae898"
-        stat_bg = "rgba(255,255,255,0.28)"
-        hr_col = "rgba(28,20,4,0.2)"
-        hbox_bg = "#241b08"
+        stat_bg = "#221a08"
+        stat_border = "rgba(250,232,152,0.55)"
+        stat_val_col = "#ffffff"
+        stat_lbl_col = "#f9e784"
+        hr_col = "rgba(26,18,3,0.25)"
+        hbox_bg = "#221a08"
     else:
-        bg = "linear-gradient(145deg, #6b7280 0%, #c0c4cc 55%, #eef0f4 100%)"
-        fg = "#18181b"
+        bg = "linear-gradient(145deg, #8b919c 0%, #cfd4dc 55%, #f3f4f6 100%)"
+        fg = "#111111"
         border = "#e4e4e7"
-        stat_bg = "rgba(255,255,255,0.34)"
-        hr_col = "rgba(0,0,0,0.2)"
+        stat_bg = "#18181b"
+        stat_border = "rgba(228,228,231,0.5)"
+        stat_val_col = "#ffffff"
+        stat_lbl_col = "#e4e4e7"
+        hr_col = "rgba(0,0,0,0.22)"
         hbox_bg = "#18181b"
 
     sign = "+" if delta_3yr >= 0 else ""
     badge_color = TREND_COLORS[trend_idx]
     trend_text = TREND_LABELS[trend_idx]
 
-    # 3-year horizon mini strip inside the card
+    # 3-year horizon mini strip inside the card (explicit !important colors so Gradio dark/light theme never overrides)
     horizon_boxes = []
     for idx_h, (yr, po) in enumerate(zip(target_seasons, pred_ovrs)):
         act_line = ""
         if actual_ovrs is not None:
-            act_line = f'<div style="font-size:10px; opacity:0.9;">Gerçek: <b>{actual_ovrs[idx_h]}</b></div>'
+            act_line = f'<div style="font-size:10.5px; color:#a7f3d0 !important; margin-top:2px;">Gerçek: <b style="color:#ffffff !important;">{actual_ovrs[idx_h]}</b></div>'
         horizon_boxes.append(
-            f'<div style="flex:1; text-align:center; background:{hbox_bg}; color:#fff; '
+            f'<div style="flex:1; text-align:center; background:{hbox_bg}; border:1px solid {stat_border}; '
             f'border-radius:10px; padding:6px 4px;">'
-            f'<div style="font-size:10px; font-weight:700; opacity:0.85;">FC {yr}</div>'
-            f'<div style="font-size:20px; font-weight:900; line-height:1.15;">{po:.1f}</div>'
+            f'<div style="font-size:10.5px; font-weight:700; color:{stat_lbl_col} !important;">FC {yr}</div>'
+            f'<div style="font-size:21px; font-weight:900; line-height:1.15; color:{stat_val_col} !important;">{po:.1f}</div>'
             f'{act_line}</div>'
         )
     horizon_html = "".join(horizon_boxes)
@@ -214,40 +223,41 @@ def render_fifa_card_3yr(
         ]
 
     stats_html = "".join(
-        f'<div style="display:flex; justify-content:space-between; padding:1px 6px; font-weight:700; font-size:13px;">'
-        f'<span>{val}</span><span style="opacity:0.8;">{lbl}</span></div>'
+        f'<div style="display:flex; justify-content:space-between; align-items:center; padding:2px 8px; font-size:14px;">'
+        f'<span style="font-weight:900; color:{stat_val_col} !important;">{val}</span>'
+        f'<span style="font-weight:700; color:{stat_lbl_col} !important; letter-spacing:0.5px;">{lbl}</span></div>'
         for lbl, val in stat_pairs
     )
 
     return f"""
     <div style="display:flex; justify-content:center; padding:6px;">
-      <div style="width:320px; border-radius:20px; border:3px solid {border}; background:{bg}; color:{fg};
+      <div style="width:325px; border-radius:20px; border:3px solid {border}; background:{bg}; color:{fg} !important;
                   box-shadow:0 14px 32px rgba(0,0,0,0.35); padding:16px 18px; font-family:'Segoe UI', sans-serif;">
         <div style="display:flex; justify-content:space-between; align-items:flex-start;">
           <div>
-            <div style="font-size:46px; font-weight:900; line-height:1;">{final_ovr}</div>
-            <div style="font-size:17px; font-weight:800; letter-spacing:1px;">{pos} <span style="font-size:11px;">(FC {target_seasons[-1]})</span></div>
-            <div style="font-size:12px; font-weight:700; opacity:0.85;">Başlangıç: {int(last_ovr)} ({sign}{delta_3yr:.1f} / 3 yıl)</div>
+            <div style="font-size:46px; font-weight:900; line-height:1; color:{fg} !important;">{final_ovr}</div>
+            <div style="font-size:17px; font-weight:800; letter-spacing:1px; color:{fg} !important;">{pos} <span style="font-size:11px; color:{fg} !important;">(FC {target_seasons[-1]})</span></div>
+            <div style="font-size:12px; font-weight:700; color:{fg} !important;">Başlangıç: {int(last_ovr)} ({sign}{delta_3yr:.1f} / 3 yıl)</div>
           </div>
           <div style="text-align:right;">
             <span style="display:inline-block; padding:4px 10px; border-radius:999px; background:{badge_color};
-                         color:white; font-size:11px; font-weight:800;">{trend_text}</span>
-            <div style="margin-top:6px; font-size:10.5px; font-weight:800; opacity:0.85;">{banner_text}</div>
-            <div style="font-size:12px; opacity:0.85;">Yaş: {age} → {age + 3}</div>
+                         color:#ffffff !important; font-size:11px; font-weight:800;">{trend_text}</span>
+            <div style="margin-top:6px; font-size:10.5px; font-weight:800; color:{fg} !important;">{banner_text}</div>
+            <div style="font-size:12px; font-weight:700; color:{fg} !important;">Yaş: {age} → {age + 3}</div>
           </div>
         </div>
         <hr style="border:none; border-top:1.5px solid {hr_col}; margin:10px 0 8px 0;">
-        <div style="text-align:center; font-size:19px; font-weight:900; text-transform:uppercase;">
+        <div style="text-align:center; font-size:19px; font-weight:900; text-transform:uppercase; color:{fg} !important;">
           {name}
         </div>
-        <div style="text-align:center; font-size:11.5px; font-weight:600; opacity:0.85; margin-bottom:10px;">
+        <div style="text-align:center; font-size:12px; font-weight:700; color:{fg} !important; margin-bottom:10px;">
           {club} • {nation}
         </div>
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           {horizon_html}
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:3px 14px; background:{stat_bg};
-                    border-radius:12px; padding:7px 10px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; background:{stat_bg};
+                    border:1px solid {stat_border}; border-radius:12px; padding:8px 10px;">
           {stats_html}
         </div>
       </div>
