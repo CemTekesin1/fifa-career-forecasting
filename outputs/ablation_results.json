@@ -1,0 +1,112 @@
+{
+  "classical_ml": [
+    {
+      "mae_y1": 1.474,
+      "mae_y2": 2.161,
+      "mae_y3": 2.572,
+      "mae_avg": 2.069,
+      "r2_delta_y3": 0.231,
+      "macro_f1": 46.25,
+      "accuracy": 47.21,
+      "model_name": "Ridge + LogisticReg (Klasik Lineer)",
+      "time_s": 6.7
+    },
+    {
+      "mae_y1": 1.465,
+      "mae_y2": 2.189,
+      "mae_y3": 2.592,
+      "mae_avg": 2.082,
+      "r2_delta_y3": 0.209,
+      "macro_f1": 46.28,
+      "accuracy": 46.63,
+      "model_name": "HistGradientBoosting (Klasik Ağaç)",
+      "time_s": 11.3
+    }
+  ],
+  "ablations": [
+    {
+      "config": "Hidden=64, Drop=0.20",
+      "hidden_dim": 64,
+      "dropout": 0.2,
+      "cls_weight": 1.0,
+      "best_epoch": 13,
+      "time_s": 22.8,
+      "val_mae_avg": 2.006,
+      "val_macro_f1": 49.78,
+      "test_mae_avg": 2.076,
+      "test_mae_y3": 2.602,
+      "test_r2_delta_y3": 0.205,
+      "test_macro_f1": 46.49
+    },
+    {
+      "config": "Hidden=96, Drop=0.20 (Seçilen)",
+      "hidden_dim": 96,
+      "dropout": 0.2,
+      "cls_weight": 1.0,
+      "best_epoch": 11,
+      "time_s": 24.1,
+      "val_mae_avg": 2.001,
+      "val_macro_f1": 50.64,
+      "test_mae_avg": 2.066,
+      "test_mae_y3": 2.587,
+      "test_r2_delta_y3": 0.206,
+      "test_macro_f1": 48.05
+    },
+    {
+      "config": "Hidden=128, Drop=0.20",
+      "hidden_dim": 128,
+      "dropout": 0.2,
+      "cls_weight": 1.0,
+      "best_epoch": 11,
+      "time_s": 29.9,
+      "val_mae_avg": 2.01,
+      "val_macro_f1": 49.66,
+      "test_mae_avg": 2.091,
+      "test_mae_y3": 2.627,
+      "test_r2_delta_y3": 0.184,
+      "test_macro_f1": 46.02
+    },
+    {
+      "config": "Hidden=96, Drop=0.00 (No Reg)",
+      "hidden_dim": 96,
+      "dropout": 0.0,
+      "cls_weight": 1.0,
+      "best_epoch": 8,
+      "time_s": 17.4,
+      "val_mae_avg": 2.003,
+      "val_macro_f1": 49.93,
+      "test_mae_avg": 2.079,
+      "test_mae_y3": 2.599,
+      "test_r2_delta_y3": 0.204,
+      "test_macro_f1": 46.8
+    },
+    {
+      "config": "Hidden=96, Drop=0.35",
+      "hidden_dim": 96,
+      "dropout": 0.35,
+      "cls_weight": 1.0,
+      "best_epoch": 11,
+      "time_s": 23.4,
+      "val_mae_avg": 2.005,
+      "val_macro_f1": 49.71,
+      "test_mae_avg": 2.06,
+      "test_mae_y3": 2.583,
+      "test_r2_delta_y3": 0.205,
+      "test_macro_f1": 47.5
+    },
+    {
+      "config": "Tek Görev (Sadece Regresyon)",
+      "hidden_dim": 96,
+      "dropout": 0.2,
+      "cls_weight": 0.0,
+      "best_epoch": 11,
+      "time_s": 23.1,
+      "val_mae_avg": 2.018,
+      "val_macro_f1": null,
+      "test_mae_avg": 2.09,
+      "test_mae_y3": 2.62,
+      "test_r2_delta_y3": 0.185,
+      "test_macro_f1": null
+    }
+  ]
+}

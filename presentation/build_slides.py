@@ -53,6 +53,11 @@ def add_slide_number(slide, slide_num: int, total: int = 10, dark_bg: bool = Fal
     p.font.color.rgb = SILVER if dark_bg else ACCENT_GRAY
 
 
+def tr_upper(text: str) -> str:
+    """Proper Turkish uppercase conversion (i -> İ, ı -> I)."""
+    return text.replace("i", "İ").replace("ı", "I").upper()
+
+
 def add_header(slide, section_tag: str, title: str, slide_num: int):
     bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(13.333), Inches(1.05))
     bar.fill.solid()
@@ -66,7 +71,7 @@ def add_header(slide, section_tag: str, title: str, slide_num: int):
 
     tb_tag = slide.shapes.add_textbox(Inches(0.5), Inches(0.1), Inches(12.2), Inches(0.3))
     p = tb_tag.text_frame.paragraphs[0]
-    p.text = section_tag.upper()
+    p.text = tr_upper(section_tag)
     p.font.size = Pt(11)
     p.font.bold = True
     p.font.color.rgb = GOLD
@@ -257,21 +262,21 @@ def main():
         style_cell(tbl_s3.cell(0, c), h, 12, True, WHITE, NAVY)
 
     lit_rows = [
-        ("Klasik ML Modelleri\n(Ridge, RF, XGBoost)",
-         "Tek yıllık FIFA/Transfermarkt kesitsel verisiyle piyasa değeri ve OVR tahmini",
+        ("Klasik ML Modelleri\n(Al-Asadi & Tasdemir, 2022;\nPappalardo et al., 2019)",
+         "Tek yıllık FIFA/maç verisiyle piyasa değeri ve PlayeRank performans tahmini (RF, XGBoost, Ridge)",
          "Statik tablosal veride hızlı, yorumlanabilir taban performans",
-         "Çok sezonlu kariyer ivmesini ve çok adımlı (3 yıllık) geleceği doğal modelleyemez"),
+         "Çok sezonlu kariyer ivmesini ve 3 yıllık çok adımlı geleceği doğal modelleyemez"),
         ("İleri Beslemeli Ağlar\n(MLP)",
-         "Oyuncu istatistiklerinden pozisyon ve genel reyting tahmini",
-         "Doğrusal olmayan beceri etkileşimlerini öğrenir",
+         "Statik oyuncu beceri vektörlerinden pozisyon ve genel reyting tahmini",
+         "Doğrusal olmayan özellik etkileşimlerini öğrenir",
          "Zaman adımları arası ağırlık paylaşımı yoktur; sıralama bilgisini düzleştirir"),
-        ("Tekrarlayan Ağlar\n(RNN, LSTM, GRU)",
-         "Sporcu performans zaman serileri ve ardışık maç formu modellemesi",
-         "Geçmiş sezonların ivmesini gizli durum vektöründe korur",
-         "Tek sabit vektör darboğazı; 3 yıllık ufukta eski sezon etkisini zayıflatabilir"),
-        ("Seq2Seq + Attention &\nTemporal Transformer",
-         "Çok adımlı zaman serisi öngörüsü (Encoder–Decoder + Cross-Attention)",
-         "Her gelecek yıl (+1/+2/+3) için geçmiş sezonlara dinamik ağırlık verir",
+        ("Tekrarlayan Ağlar\n(Hochreiter & Schmidhuber, 1997;\nCho et al., 2014)",
+         "LSTM ve GRU ile çok sezonlu sporcu performans ve form zaman serileri",
+         "Geçmiş sezonların ivmesini gizli durum vektöründe taşır; uzun vadeli bellek sağlar",
+         "Tek sabit vektör darboğazı; 3 yıllık ufukta eski sezon katkısını zayıflatabilir"),
+        ("Seq2Seq + Attention & Transf.\n(Bahdanau et al., 2015;\nVaswani et al., 2017)",
+         "Encoder–Decoder + Bahdanau Cross-Attention ve Self-Attention ile çok adımlı öngörü",
+         "Her gelecek yıl (+1/+2/+3) için geçmiş sezonlara dinamik ve açıklanabilir ağırlık verir",
          "Kısa dizilerde (T=3) yüksek kapasiteli Transformer aşırı öğrenmeye duyarlıdır"),
     ]
     for r_i, vals in enumerate(lit_rows, start=1):
@@ -389,9 +394,9 @@ def main():
     s6.shapes.add_picture(str(FIG_DIR / "03_training_curves.png"), Inches(4.95), Inches(1.42), width=Inches(7.95))
 
     add_card_box(
-        s6, 4.95, 5.55, 7.95, 1.3,
-        "Eğitim Gözlemi",
-        f"Erken durdurma (Early Stopping) tüm mimarilerde aşırı öğrenmeyi önlemiştir. Doğrulama setinde (FIFA 22–24) en dengeli 3 yıllık performansı {best_name} modeli ({best_row['best_epoch']}. epoch) elde etmiştir.",
+        s6, 4.95, 5.50, 7.95, 1.42,
+        "Eğitim Gözlemi & Hiperparametre Ablasyonu (src/ablation.py)",
+        f"Sistematik GRU ablasyonunda Hidden=96 + Dropout=0.20 + Multi-Task en iyi doğrulama MAE (2.001) ve en yüksek Test Macro-F1 (%48.05) skorunu vermiştir. Dropout=0.00 (2.079 MAE) ve Tek-Görev regresyon (2.090 MAE) geride kalmış; Multi-Task öğrenme regresyonu da iyileştirmiştir.",
     )
 
     # ==================================================================

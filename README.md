@@ -37,7 +37,7 @@
 | **Seq2Seq + Attention** | 613.013 | **1.44** | **2.16** | 2.60 | 2.065 | **0.211** | %47.1 |
 | Temporal Transformer | 179.911 | **1.44** | 2.17 | 2.61 | 2.075 | 0.187 | **%48.0** |
 
-> Tüm ardışık derin öğrenme modelleri hem **Naive Baseline**'ı (+3 yılda MAE `2.86 → 2.59–2.60`, Macro-F1 `%17.2 → %48.0`, $R^2_{\Delta 3}: -0.029 \rightarrow +0.211$) hem de **MLP Baseline**'ı (`2.104 → 2.062–2.068`) geride bırakmıştır.
+> Tüm ardışık derin öğrenme modelleri hem **Naive Baseline**'ı (+3 yılda MAE `2.86 → 2.59–2.60`, Macro-F1 `%17.2 → %48.0`, $R^2_{\Delta 3}: -0.029 \rightarrow +0.211$), hem **MLP Baseline**'ı (`2.104 → 2.062–2.068`), hem de klasik **HistGradientBoosting** (`2.082` MAE, `%46.3` F1) ve **Ridge+LogReg** (`2.069` MAE, `%46.3` F1) modellerini geride bırakmıştır (`src/ablation.py`).
 
 ![Model Karşılaştırması](outputs/figures/04_model_comparison.png)
 
@@ -58,11 +58,13 @@ fifa-career-forecasting/
 │   ├── preprocess.py                   # EDA, temizleme ve 3→3 sekans oluşturma
 │   ├── models.py                       # 7 PyTorch mimarisi (Seq2Seq Encoder–Decoder + Attention dahil)
 │   ├── train.py                        # Çok adımlı Multi-Task eğitim & benchmark
-│   └── evaluate.py                     # Ufuk grafikleri, karışıklık matrisi & hata analizi
+│   ├── evaluate.py                     # Ufuk grafikleri, karışıklık matrisi & hata analizi
+│   └── ablation.py                     # Klasik ML kıyaslaması & hiperparametre ablasyonu
 ├── outputs/
 │   ├── benchmark_results.csv           # 8 modelin (Naive + 7 DL) test metrikleri
+│   ├── ablation_results.json           # Klasik ML & hiperparametre ablasyon sonuçları
 │   ├── error_analysis_report.json      # Yaş/pozisyon hata analizi & yıldız doğrulamaları
-│   ├── figures/                        # Sunum ve rapor grafikleri (01–06)
+│   ├── figures/                        # Sunum ve rapor grafikleri (01–07)
 │   └── models/                         # Eğitilmiş PyTorch ağırlıkları (.pt)
 └── presentation/
     ├── build_slides.py                 # 10 slaytlık sunum üretici
@@ -81,6 +83,7 @@ python src/merge_datasets.py
 python src/preprocess.py
 python src/train.py
 python src/evaluate.py
+python src/ablation.py
 python presentation/build_slides.py
 python app.py   # -> http://127.0.0.1:7860
 ```

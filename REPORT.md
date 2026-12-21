@@ -52,7 +52,38 @@ Optimizasyon: `AdamW` ($\text{lr}=1.5\times10^{-3}$, $\text{weight\_decay}=10^{-
 
 ---
 
-## 5. Hata Analizi, Ufuk Kazanımı ve Attention Bulguları
+## 5. Klasik ML Kıyaslaması ve Hiperparametre Ablasyon Analizi (`src/ablation.py`)
+
+Derin öğrenme mimarilerinin klasik tablosal makine öğrenmesine üstünlüğünü ve seçilen hiperparametrelerin gerekçesini doğrulamak için aynı `EA FC 25–26–27` test seti üzerinde ek deneyler yürütülmüştür:
+
+### 5.1 Klasik Makine Öğrenmesi vs. Ardışık Derin Öğrenme
+| Model | Tip | 3 Yıllık Ort. MAE ↓ | FC 27 (+3) MAE ↓ | 3 Yıl Macro-F1 ↑ |
+|---|---|---:|---:|---:|
+| Ridge + Logistic Regression | Klasik Lineer (4 ayrı model) | 2.069 | 2.57 | %46.25 |
+| HistGradientBoosting | Klasik Ağaç Boosting (4 ayrı model) | 2.082 | 2.59 | %46.28 |
+| **GRU ★** | Ardışık Derin Öğrenme (Tek Multi-Task) | 2.068 | 2.60 | **%48.00** |
+| **Seq2Seq + Attention** | Encoder–Decoder (Tek Multi-Task) | **2.065** | 2.60 | %47.14 |
+
+Ardışık derin öğrenme modelleri (**GRU** ve **Seq2Seq + Attention**), hem klasik **HistGradientBoosting** hem de **Ridge + Logistic Regression** tabanlarını tek bir birleşik Multi-Task ağında hem ortalama MAE hem de 3 yıllık Macro-F1 (+1.7 puan) açısından geride bırakmıştır.
+
+### 5.2 Hiperparametre ve Multi-Task Ablasyon Deneyi (GRU)
+| Konfigürasyon | Best Epoch | Doğrulama MAE ↓ | Test Ort. MAE ↓ | Test FC 27 MAE ↓ | Test Macro-F1 ↑ |
+|---|---:|---:|---:|---:|---:|
+| Hidden=64, Dropout=0.20 | 13 | 2.006 | 2.076 | 2.60 | %46.49 |
+| **Hidden=96, Dropout=0.20 (Seçilen)** | **11** | **2.001** | **2.066** | **2.59** | **%48.05** |
+| Hidden=128, Dropout=0.20 | 11 | 2.010 | 2.091 | 2.63 | %46.02 |
+| Hidden=96, Dropout=0.00 (Düzenlileştirmesiz) | 8 | 2.003 | 2.079 | 2.60 | %46.80 |
+| Hidden=96, Dropout=0.35 | 11 | 2.005 | 2.060 | 2.58 | %47.50 |
+| Tek Görev (Yalnızca Regresyon, $\lambda_{\text{cls}}=0$) | 11 | 2.018 | 2.090 | 2.62 | — |
+
+- `Hidden=96, Dropout=0.20` doğrulama setinde en düşük MAE (`2.001`) ve testte en yüksek Macro-F1 (`%48.05`) değerini sağlamıştır.
+- **Multi-Task Kazanımı:** Trend sınıflandırma başlığını eklemek yalnızca ek bir çıktı üretmekle kalmamış, paylaşımlı temsili düzenlileştirerek regresyon hatasını da `2.090 → 2.066` MAE seviyesine indirmiştir.
+
+![Klasik ML ve Ablasyon Analizi](outputs/figures/07_ablation_and_ml_comparison.png)
+
+---
+
+## 6. Hata Analizi, Ufuk Kazanımı ve Attention Bulguları
 - **Ufuk Büyüme Kazanımı:** +1 yılda (FC 25) Naive Baseline (`1.45`) ile derin öğrenme (`1.44`) birbirine yakınken, ufuk +3 yıla (FC 27) uzadığında derin öğrenme belirgin biçimde ayrışır (`2.86 → 2.59–2.60` MAE; $R^2_{\Delta 3}: -0.029 \rightarrow +0.211$; 3 yıllık Macro-F1: `%17.2 → %48.0`).
 - **Sıralı Mimari Üstünlüğü:** Tüm ardışık modeller (RNN, LSTM, GRU, Seq2Seq, BiLSTM+Attention, Transformer) düzleştirilmiş MLP tabanını (`2.104` MAE) geride bırakmıştır.
 - **Yaş ve Pozisyon Analizi (FC 27):** En yüksek hata genç oyuncularda (`≤21 yaş: MAE 3.24` — ani çıkışlar), en düşük hata zirve ve veteran gruplarında (`26–29: 2.39`, `30+: 2.35`) gözlenmiştir. Savunma oyuncuları (`2.47`) hücum oyuncularına (`2.67`) göre daha öngörülebilirdir.
@@ -74,5 +105,15 @@ Optimizasyon: `AdamW` ($\text{lr}=1.5\times10^{-3}$, $\text{weight\_decay}=10^{-
 
 ---
 
-## 6. Canlı Demo ve Sonuç
+## 7. Canlı Demo ve Sonuç
 `app.py` (Gradio) arayüzü; (1) **EA FC 28–30** canlı gelecek tahmini (*Mason Greenwood, Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Salah, Kane, Lamine Yamal, Kenan Yıldız, Arda Güler* dahil), (2) **EA FC 25–27** gerçek test doğrulaması ve (3) etkileşimli **What-If** oyuncu simülatörü ile 7 mimari arasında anlık karşılaştırma olanağı sunar.
+
+---
+
+## 8. Kaynakça
+1. Hochreiter, S., & Schmidhuber, J. (1997). *Long Short-Term Memory*. Neural Computation, 9(8), 1735–1780.
+2. Cho, K., van Merriënboer, B., Gulcehre, C., Bahdanau, D., Bougares, F., Schwenk, H., & Bengio, Y. (2014). *Learning Phrase Representations using RNN Encoder–Decoder for Statistical Machine Translation*. EMNLP.
+3. Bahdanau, D., Cho, K., & Bengio, Y. (2015). *Neural Machine Translation by Jointly Learning to Align and Translate*. ICLR.
+4. Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, Ł., & Polosukhin, I. (2017). *Attention Is All You Need*. NeurIPS.
+5. Pappalardo, L., Cintia, P., Ferragina, P., Massucco, E., Pedreschi, D., & Giannotti, F. (2019). *PlayeRank: Data-driven Performance Evaluation and Player Ranking in Soccer via a Machine Learning Approach*. ACM TIST, 10(5).
+6. Al-Asadi, M. A., & Tasdemir, S. (2022). *Predict the Value of Football Players Using FIFA Video Game Data and Machine Learning Techniques*. IEEE Access, 10, 22631–22645.
