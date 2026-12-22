@@ -512,16 +512,28 @@ def simulate_custom_player(
     return card_html, fig
 
 
+def find_choice(choices: list[str], keyword: str) -> str:
+    return next((c for c in choices if keyword.lower() in c.lower()), choices[0])
+
+
 def build_demo() -> gr.Blocks:
-    default_future = next(
-        (c for c in BACKEND.future_choices if "Lamine Yamal" in c or "Kenan Yıldız" in c or "Mbappé" in c),
-        BACKEND.future_choices[0],
-    )
-    default_test = next(
-        (c for c in BACKEND.test_choices if "Cristiano Ronaldo" in c or "Mbappé" in c or "Osimhen" in c),
-        BACKEND.test_choices[0],
-    )
+    default_future = find_choice(BACKEND.future_choices, "Lamine Yamal")
+    default_test = find_choice(BACKEND.test_choices, "Cristiano Ronaldo")
     default_model = BACKEND.default_model
+
+    future_presets = [
+        ("Lamine Yamal (19y • Yükseliş)", find_choice(BACKEND.future_choices, "Lamine Yamal")),
+        ("Kenan Yıldız (21y • Yükseliş)", find_choice(BACKEND.future_choices, "Kenan Yıldız")),
+        ("Kylian Mbappé (27y • Zirve)", find_choice(BACKEND.future_choices, "Kylian Mbappé")),
+        ("Mason Greenwood (24y)", find_choice(BACKEND.future_choices, "Mason Greenwood")),
+        ("Cristiano Ronaldo (41y • Veteran)", find_choice(BACKEND.future_choices, "Cristiano Ronaldo")),
+    ]
+    test_presets = [
+        ("Cristiano Ronaldo (FC 25–27)", find_choice(BACKEND.test_choices, "Cristiano Ronaldo")),
+        ("M. Salah (FC 25–27)", find_choice(BACKEND.test_choices, "M. Salah")),
+        ("K. Mbappé (FC 25–27)", find_choice(BACKEND.test_choices, "K. Mbappé")),
+        ("V. Osimhen (FC 25–27)", find_choice(BACKEND.test_choices, "V. Osimhen")),
+    ]
 
     with gr.Blocks(title="FIFA 15–EA FC 27 | 3 Yıllık Kariyer Tahmin Sistemi") as demo:
         gr.Markdown(
@@ -536,8 +548,10 @@ def build_demo() -> gr.Blocks:
             # TAB 1: Live EA FC 28-29-30 Forecast from real FC 25-26-27
             with gr.Tab("EA FC 28–29–30 Gelecek Tahmini"):
                 gr.Markdown(
-                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini (*Lamine Yamal, Kenan Yıldız, Arda Güler, Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Mason Greenwood, Salah, Kane* dahil):"
+                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini:"
                 )
+                with gr.Row():
+                    f_preset_btns = [gr.Button(lbl, size="sm") for lbl, _ in future_presets]
                 with gr.Row():
                     f_player = gr.Dropdown(
                         choices=BACKEND.future_choices,
@@ -558,15 +572,23 @@ def build_demo() -> gr.Blocks:
                     f_plot = gr.Plot()
 
                 f_btn.click(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
-                f_player.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+                f_player.input(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
                 f_model.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
                 f_cmp.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+                for btn, (_, target_lbl) in zip(f_preset_btns, future_presets):
+                    btn.click(
+                        lambda m, cmp, t=target_lbl: (t, *predict_future_28_30(t, m, cmp)),
+                        [f_model, f_cmp],
+                        [f_player, f_card, f_plot],
+                    )
 
             # TAB 2: Unseen Real EA FC 25-26-27 Test Verification
             with gr.Tab("Gerçek EA FC 25–26–27 Test Doğrulama"):
                 gr.Markdown(
                     "Modelin eğitimde **hiç görmediği** 3 gerçek sezon (**EA FC 25, FC 26, FC 27**) üzerindeki kör tahminlerinin gerçek EA Sports puanlarıyla karşılaştırması:"
                 )
+                with gr.Row():
+                    t_preset_btns = [gr.Button(lbl, size="sm") for lbl, _ in test_presets]
                 with gr.Row():
                     t_player = gr.Dropdown(
                         choices=BACKEND.test_choices,
@@ -587,9 +609,15 @@ def build_demo() -> gr.Blocks:
                     t_plot = gr.Plot()
 
                 t_btn.click(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
-                t_player.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+                t_player.input(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
                 t_model.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
                 t_cmp.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+                for btn, (_, target_lbl) in zip(t_preset_btns, test_presets):
+                    btn.click(
+                        lambda m, cmp, t=target_lbl: (t, *predict_test_25_27(t, m, cmp)),
+                        [t_model, t_cmp],
+                        [t_player, t_card, t_plot],
+                    )
 
             # TAB 3: Custom Player What-If Simulator
             with gr.Tab("Kendi Oyuncunu Simüle Et (What-If)"):
