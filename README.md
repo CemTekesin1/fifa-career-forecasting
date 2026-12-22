@@ -3,7 +3,7 @@
 Derin Öğrenme dersi dönem projesi. FIFA 15 ile EA Sports FC 27 arasındaki **13 ardışık sezon** verisi birleştirilerek, çok adımlı (**3→3 Multi-Horizon**) derin öğrenme mimarileriyle bir futbolcunun gelecek 3 sezondaki Overall reyting değişimi ($\Delta\text{OVR}_{t+1, t+2, t+3}$) ve 3 yıllık kariyer gidişatı (Düşüş / Stabil / Yükseliş) eşzamanlı tahmin edilmektedir.
 
 - **Kör Test (Gerçek Doğrulama):** `FIFA 22–24` girdisiyle modelin eğitimde hiç görmediği gerçek **EA FC 25, EA FC 26 ve EA FC 27** puanlarının tahmini ve karşılaştırması (*Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Salah, Kane* dahil).
-- **Canlı Demo (Gelecek Öngörüsü):** Güncel gerçek `EA FC 25–27` verisiyle **EA FC 28, EA FC 29 ve EA FC 30** kariyer eğrisi ve 3 yıllık EA FC kartı üretimi (*Lamine Yamal, Kenan Yıldız, Arda Güler, Mason Greenwood, Mbappé, Osimhen, Salah, Kane* dahil).
+- **Canlı Demo (Gelecek Öngörüsü):** Güncel **EA FC 27'deki tüm 17.849 erkek futbolcu** (262 Türk oyuncu ve tüm Süper Lig kadroları dahil) için **EA FC 28, EA FC 29 ve EA FC 30** kariyer eğrisi, altın EA FC kartı, çoklu model karşılaştırması ve iki oyuncuyu kafa kafaya (Head-to-Head) kıyaslama arayüzü.
 
 ---
 

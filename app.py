@@ -1,15 +1,17 @@
 """Interactive Gradio Live Demo for 3-Year Multi-Horizon FIFA / EA FC Career Forecasting.
 
 Tabs:
-  1. EA FC 28–29–30 Future Forecast (Live Demo from REAL EA FC 25–26–27 data, incl. Yamal, Arda Güler, Kenan Yıldız!)
-  2. EA FC 25–26–27 Unseen Test Verification (Blind 3-year predictions from FIFA 22–24 vs REAL FC 25, 26, 27!)
-  3. Custom Player What-If Simulator (Simulate any custom player's next 3 seasons!)
+  1. EA FC 28-29-30 Future Forecast (ALL 17,849 male EA FC 27 players + accent-insensitive search)
+  2. Real EA FC 25-26-27 Test Verification (ALL 5,126 unseen test players)
+  3. Custom Player What-If Simulator (Interactive age/position/form sliders + quick scenarios)
+  4. Head-to-Head Player Comparison (Compare any 2 of 17,849 players across FC 25-30)
 """
 from __future__ import annotations
 
 import json
 import os
 import sys
+import unicodedata
 from pathlib import Path
 
 os.environ["GRADIO_ANALYTICS_ENABLED"] = "False"
@@ -44,29 +46,50 @@ MODEL_OPTIONS = {
     "MLP Baseline": "mlp",
 }
 
+MAX_DROPDOWN_ITEMS = 200
+
+
+def normalize_search(text: str) -> str:
+    """Normalize Turkish and European accents for forgiving search (e.g. calhanoglu -> Çalhanoğlu)."""
+    if not text:
+        return ""
+    s = text.replace("İ", "i").replace("I", "i").replace("ı", "i")
+    s = s.replace("Ş", "s").replace("ş", "s").replace("Ğ", "g").replace("ğ", "g")
+    s = s.replace("Ü", "u").replace("ü", "u").replace("Ö", "o").replace("ö", "o")
+    s = s.replace("Ç", "c").replace("ç", "c")
+    s = unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii")
+    return s.lower().strip()
+
 
 class DemoBackend:
     def __init__(self):
         with open(PROC_DIR / "metadata.json", "r", encoding="utf-8") as f:
             self.metadata = json.load(f)
-        with open(PROC_DIR / "future28_30_meta.json", "r", encoding="utf-8") as f:
-            self.future_meta = json.load(f)
         with open(PROC_DIR / "test_meta.json", "r", encoding="utf-8") as f:
             self.test_meta = json.load(f)
-        with open(OUT_DIR / "benchmark_results.json", "r", encoding="utf-8") as f:
-            self.bench = json.load(f)
 
+        # Load full 17,849-player FC 27 catalog if available, fallback to 9,190 3-yr subset
+        full_meta_path = PROC_DIR / "all_fc27_meta.json"
+        full_npz_path = PROC_DIR / "all_fc27_catalog.npz"
+        npz_splits = np.load(PROC_DIR / "dataset_splits.npz")
+        if full_meta_path.exists() and full_npz_path.exists():
+            with open(full_meta_path, "r", encoding="utf-8") as f:
+                self.future_meta = json.load(f)
+            self.X_future = np.load(full_npz_path)["X_all_fc27"].astype(np.float32)
+        else:
+            with open(PROC_DIR / "future28_30_meta.json", "r", encoding="utf-8") as f:
+                self.future_meta = json.load(f)
+            self.X_future = npz_splits["X_future28_30"].astype(np.float32)
+
+        self.X_test = npz_splits["X_test"].astype(np.float32)
         self.scaler = joblib.load(PROC_DIR / "scaler.joblib")
-        npz = np.load(PROC_DIR / "dataset_splits.npz")
-        self.X_future = npz["X_future28_30"]
-        self.X_test = npz["X_test"]
         self.feature_cols = self.metadata["feature_cols"]
         self.seq_len = self.metadata["seq_len"]
         self.horizon = self.metadata["horizon"]
         self.num_features = self.metadata["num_features"]
         self.mean_template = self.scaler.mean_.astype(np.float32)
 
-        # Load all 7 trained models
+        # Load all 7 trained PyTorch models
         self.models: dict[str, torch.nn.Module] = {}
         for display_name, key in MODEL_OPTIONS.items():
             ckpt_path = MODEL_DIR / f"{key}.pt"
@@ -82,45 +105,77 @@ class DemoBackend:
                 m.eval()
                 self.models[display_name] = m
 
-        # Build snappy dropdown lists: top 1,500 players + ALL Turkish players
+        # Index ALL 17,849 FC 27 players sorted by OVR descending
         self.future_order = sorted(
             range(len(self.future_meta)),
             key=lambda i: (-self.future_meta[i]["last_ovr"], self.future_meta[i]["short_name"]),
         )
-        self.future_label_to_idx = {}
-        self.future_choices = []
-        for rank, idx in enumerate(self.future_order):
+        self.future_label_to_idx: dict[str, int] = {}
+        self.future_all_labels: list[str] = []
+        self.future_search_keys: list[str] = []
+        for idx in self.future_order:
             m = self.future_meta[idx]
-            nat = m["nationality"].lower()
-            if rank >= 1500 and "turk" not in nat and "türk" not in nat:
-                continue
-            lbl = f"{m['short_name']} ({m['position']}, {m['age_last']}y, FC27: {int(m['last_ovr'])}) — {m['club_name']}"
-            if lbl not in self.future_label_to_idx:
-                self.future_label_to_idx[lbl] = idx
-                self.future_choices.append(lbl)
+            h_len = m.get("history_len", 3)
+            tag = "" if h_len == 3 else f" [{h_len}s]"
+            lbl = f"{m['short_name']} ({m['position']}, {m['age_last']}y, FC27:{int(m['last_ovr'])}{tag}) — {m['club_name']}"
+            if lbl in self.future_label_to_idx:
+                lbl = f"{lbl} #{m['player_id']}"
+            self.future_label_to_idx[lbl] = idx
+            self.future_all_labels.append(lbl)
+            self.future_search_keys.append(
+                normalize_search(f"{m['short_name']} {m['club_name']} {m['nationality']} {m['position']}")
+            )
 
+        # Index ALL 5,126 unseen test players sorted by real FC 27 OVR descending
         self.test_order = sorted(
             range(len(self.test_meta)),
             key=lambda i: (-self.test_meta[i]["future_overalls"][-1], self.test_meta[i]["short_name"]),
         )
-        self.test_label_to_idx = {}
-        self.test_choices = []
-        for rank, idx in enumerate(self.test_order):
+        self.test_label_to_idx: dict[str, int] = {}
+        self.test_all_labels: list[str] = []
+        self.test_search_keys: list[str] = []
+        for idx in self.test_order:
             m = self.test_meta[idx]
-            nat = m["nationality"].lower()
-            if rank >= 1500 and "turk" not in nat and "türk" not in nat:
-                continue
             lbl = f"{m['short_name']} ({m['position']}, FC24:{int(m['last_ovr'])} → FC27:{m['future_overalls'][-1]}) — {m['club_name']}"
-            if lbl not in self.test_label_to_idx:
-                self.test_label_to_idx[lbl] = idx
-                self.test_choices.append(lbl)
+            if lbl in self.test_label_to_idx:
+                lbl = f"{lbl} #{m['player_id']}"
+            self.test_label_to_idx[lbl] = idx
+            self.test_all_labels.append(lbl)
+            self.test_search_keys.append(
+                normalize_search(f"{m['short_name']} {m['club_name']} {m['nationality']} {m['position']}")
+            )
 
-        # Default to Seq2Seq + Attention (best 3-yr MAE & R2 + live Attention weights)
         self.default_model = (
             "Seq2Seq + Attention"
             if "Seq2Seq + Attention" in self.models
             else list(self.models.keys())[0]
         )
+
+    def search_future(self, query: str, limit: int = MAX_DROPDOWN_ITEMS) -> list[str]:
+        q = normalize_search(query)
+        if not q:
+            return self.future_all_labels[:limit]
+        tokens = q.split()
+        out = []
+        for lbl, sk in zip(self.future_all_labels, self.future_search_keys):
+            if all(t in sk for t in tokens):
+                out.append(lbl)
+                if len(out) >= limit:
+                    break
+        return out or self.future_all_labels[:25]
+
+    def search_test(self, query: str, limit: int = MAX_DROPDOWN_ITEMS) -> list[str]:
+        q = normalize_search(query)
+        if not q:
+            return self.test_all_labels[:limit]
+        tokens = q.split()
+        out = []
+        for lbl, sk in zip(self.test_all_labels, self.test_search_keys):
+            if all(t in sk for t in tokens):
+                out.append(lbl)
+                if len(out) >= limit:
+                    break
+        return out or self.test_all_labels[:25]
 
     @torch.no_grad()
     def infer(self, x_scaled_single: np.ndarray, model_display: str):
@@ -128,12 +183,20 @@ class DemoBackend:
         xb = torch.from_numpy(x_scaled_single[None, :, :].astype(np.float32))
         pred_deltas, logits, attn = model(xb)
         probs = torch.softmax(logits, dim=-1).squeeze(0).numpy()
-        deltas = pred_deltas.squeeze(0).numpy()  # (3,)
+        deltas = pred_deltas.squeeze(0).numpy()
         attn_np = attn.squeeze(0).numpy() if attn is not None else None
         return deltas, probs, attn_np
 
 
 BACKEND = DemoBackend()
+
+
+def find_exact_label(labels: list[str], search_keys: list[str], keyword: str) -> str:
+    q = normalize_search(keyword)
+    for lbl, sk in zip(labels, search_keys):
+        if q in sk:
+            return lbl
+    return labels[0]
 
 
 def render_fifa_card_3yr(
@@ -150,6 +213,7 @@ def render_fifa_card_3yr(
     is_gk: bool = False,
     actual_ovrs: list[int] | None = None,
     banner_text: str = "EA FC 28–30 3 YILLIK TAHMİN",
+    history_note: str = "",
 ) -> str:
     final_ovr = int(round(pred_ovrs[-1]))
     delta_3yr = pred_ovrs[-1] - last_ovr
@@ -188,7 +252,6 @@ def render_fifa_card_3yr(
     badge_color = TREND_COLORS[trend_idx]
     trend_text = TREND_LABELS[trend_idx]
 
-    # 3-year horizon mini strip inside the card (explicit !important colors so Gradio dark/light theme never overrides)
     horizon_boxes = []
     for idx_h, (yr, po) in enumerate(zip(target_seasons, pred_ovrs)):
         act_line = ""
@@ -229,6 +292,12 @@ def render_fifa_card_3yr(
         for lbl, val in stat_pairs
     )
 
+    note_html = (
+        f'<div style="text-align:center; margin-top:7px; font-size:10.5px; font-weight:700; color:{fg} !important; opacity:0.85;">{history_note}</div>'
+        if history_note
+        else ""
+    )
+
     return f"""
     <div style="display:flex; justify-content:center; padding:6px;">
       <div style="width:325px; border-radius:20px; border:3px solid {border}; background:{bg}; color:{fg} !important;
@@ -260,6 +329,7 @@ def render_fifa_card_3yr(
                     border:1px solid {stat_border}; border-radius:12px; padding:8px 10px;">
           {stats_html}
         </div>
+        {note_html}
       </div>
     </div>
     """
@@ -276,6 +346,7 @@ def render_3yr_plot(
     model_name: str,
     actual_ovrs: list[int] | None = None,
     compare_curves: dict[str, list[float]] | None = None,
+    history_len: int = 3,
 ):
     fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.3), dpi=130)
     fig.patch.set_facecolor("#ffffff")
@@ -285,14 +356,11 @@ def render_3yr_plot(
     x_in = np.arange(len(input_seasons))
     x_tg = np.arange(len(input_seasons), len(input_seasons) + len(target_seasons))
 
-    # Real past
     axes[0].plot(x_in, input_overalls, marker="o", linewidth=2.6, markersize=8, color="#111111", label="Gerçek Geçmiş")
-    # 3-Year Forecast (selected model)
     x_conn = np.concatenate([[x_in[-1]], x_tg])
     y_conn = np.concatenate([[input_overalls[-1]], pred_ovrs])
     axes[0].plot(x_conn, y_conn, linestyle="--", marker="*", markersize=11, linewidth=2.6, color="#d97706", label=f"Seçili: {model_name}")
 
-    # Optional multi-architecture overlay
     if compare_curves:
         cmp_styles = [
             ("#2563eb", ":", "o"),
@@ -303,11 +371,9 @@ def render_3yr_plot(
             y_c = np.concatenate([[input_overalls[-1]], c_vals])
             axes[0].plot(x_conn, y_c, linestyle=ls, marker=mk, markersize=5.5, linewidth=1.7, color=col, alpha=0.88, label=c_name)
 
-    # Uncertainty cone (empirical horizon MAE ~ 1.4, 2.0, 2.5)
     unc = np.array([0.0, 1.4, 2.0, 2.5])
     axes[0].fill_between(x_conn, y_conn - unc, y_conn + unc, color="#d97706", alpha=0.12, label="Belirsizlik Bandı")
 
-    # Real future (when verifying FC 25-26-27 on Test Set!)
     if actual_ovrs is not None:
         y_act_conn = np.concatenate([[input_overalls[-1]], actual_ovrs])
         axes[0].plot(x_conn, y_act_conn, marker="s", markersize=7.5, linewidth=2.4, color="#16a34a", label="Gerçek FC 25–27")
@@ -329,13 +395,14 @@ def render_3yr_plot(
     axes[0].set_xticks(list(x_in) + list(x_tg))
     axes[0].set_xticklabels(in_labels + tg_labels)
     axes[0].set_ylabel("Overall Puanı")
-    axes[0].set_title(f"{player_name} — 6 Sezonluk Kariyer Eğrisi ({model_name})", fontweight="bold")
+    h_note = f" ({history_len} Sezon Geçmiş)" if history_len < 3 else ""
+    axes[0].set_title(f"{player_name} — Kariyer Eğrisi{h_note} ({model_name})", fontweight="bold")
     axes[0].grid(True, alpha=0.25)
     axes[0].legend(loc="best", fontsize=8)
 
-    # Right panel: Attention Weights (or Trend Probabilities)
     if attn is not None:
-        axes[1].bar(in_labels, attn * 100.0, color="#18181b", alpha=0.9, edgecolor="white")
+        attn_labels = ["FC 25 (t-2)", "FC 26 (t-1)", "FC 27 (t)"] if target_seasons[0] == 28 else ["FIFA 22 (t-2)", "FIFA 23 (t-1)", "FC 24 (t)"]
+        axes[1].bar(attn_labels, attn * 100.0, color="#18181b", alpha=0.9, edgecolor="white")
         for idx_a, w in enumerate(attn * 100.0):
             axes[1].text(idx_a, w + 1.5, f"%{w:.1f}", ha="center", fontweight="bold", fontsize=9.5)
         axes[1].set_ylim(0, max(60, float(np.max(attn) * 100.0) + 14))
@@ -371,12 +438,16 @@ def get_compare_curves(x_scaled_single: np.ndarray, last_ovr: float, selected_mo
 
 
 def predict_future_28_30(player_label: str, model_display: str, compare_all: bool = False):
+    if player_label not in BACKEND.future_label_to_idx:
+        player_label = BACKEND.future_all_labels[0]
     idx = BACKEND.future_label_to_idx[player_label]
     m = BACKEND.future_meta[idx]
     deltas, probs, attn = BACKEND.infer(BACKEND.X_future[idx], model_display)
     pred_ovrs = [float(np.clip(m["last_ovr"] + d, 40.0, 99.0)) for d in deltas]
     trend_idx = int(np.argmax(probs))
     cmp = get_compare_curves(BACKEND.X_future[idx], m["last_ovr"], model_display) if compare_all else None
+    h_len = m.get("history_len", 3)
+    h_note = "" if h_len == 3 else f"Not: Bu oyuncu EA FC 25–27 arasında {h_len} sezon veriye sahip (padding uygulandı)."
 
     card_html = render_fifa_card_3yr(
         name=m["short_name"],
@@ -391,6 +462,7 @@ def predict_future_28_30(player_label: str, model_display: str, compare_all: boo
         card_stats=m["card_stats"],
         is_gk=(m["pos_group"] == "GK"),
         banner_text="EA FC 28–30 3 YILLIK TAHMİN",
+        history_note=h_note,
     )
     fig = render_3yr_plot(
         input_seasons=m["input_seasons"],
@@ -402,11 +474,14 @@ def predict_future_28_30(player_label: str, model_display: str, compare_all: boo
         player_name=m["short_name"],
         model_name=model_display,
         compare_curves=cmp,
+        history_len=h_len,
     )
     return card_html, fig
 
 
 def predict_test_25_27(player_label: str, model_display: str, compare_all: bool = False):
+    if player_label not in BACKEND.test_label_to_idx:
+        player_label = BACKEND.test_all_labels[0]
     idx = BACKEND.test_label_to_idx[player_label]
     m = BACKEND.test_meta[idx]
     deltas, probs, attn = BACKEND.infer(BACKEND.X_test[idx], model_display)
@@ -442,6 +517,76 @@ def predict_test_25_27(player_label: str, model_display: str, compare_all: bool 
         compare_curves=cmp,
     )
     return card_html, fig
+
+
+def compare_two_players(label_a: str, label_b: str, model_display: str):
+    if label_a not in BACKEND.future_label_to_idx:
+        label_a = BACKEND.future_all_labels[0]
+    if label_b not in BACKEND.future_label_to_idx:
+        label_b = BACKEND.future_all_labels[1]
+
+    idx_a = BACKEND.future_label_to_idx[label_a]
+    idx_b = BACKEND.future_label_to_idx[label_b]
+    ma, mb = BACKEND.future_meta[idx_a], BACKEND.future_meta[idx_b]
+
+    da, pa, _ = BACKEND.infer(BACKEND.X_future[idx_a], model_display)
+    db, pb, _ = BACKEND.infer(BACKEND.X_future[idx_b], model_display)
+    ova = [float(np.clip(ma["last_ovr"] + d, 40.0, 99.0)) for d in da]
+    ovb = [float(np.clip(mb["last_ovr"] + d, 40.0, 99.0)) for d in db]
+
+    card_a = render_fifa_card_3yr(
+        ma["short_name"], ma["club_name"], ma["nationality"], ma["position"], ma["age_last"],
+        ma["last_ovr"], ova, [28, 29, 30], int(np.argmax(pa)), ma["card_stats"],
+        is_gk=(ma["pos_group"] == "GK"), banner_text="OYUNCU A • FC 28–30",
+    )
+    card_b = render_fifa_card_3yr(
+        mb["short_name"], mb["club_name"], mb["nationality"], mb["position"], mb["age_last"],
+        mb["last_ovr"], ovb, [28, 29, 30], int(np.argmax(pb)), mb["card_stats"],
+        is_gk=(mb["pos_group"] == "GK"), banner_text="OYUNCU B • FC 28–30",
+    )
+
+    fig, axes = plt.subplots(1, 2, figsize=(12.2, 4.3), dpi=130)
+    fig.patch.set_facecolor("#ffffff")
+    season_map = {25: 0, 26: 1, 27: 2, 28: 3, 29: 4, 30: 5}
+    x_ticks = [0, 1, 2, 3, 4, 5]
+    x_labels = ["FC 25", "FC 26", "FC 27", "FC 28", "FC 29", "FC 30"]
+
+    for m, pred_o, col, mk in [(ma, ova, "#111111", "o"), (mb, ovb, "#d97706", "s")]:
+        x_hist = [season_map[s] for s in m["input_seasons"]]
+        axes[0].plot(x_hist, m["input_overalls"], marker=mk, linewidth=2.5, markersize=7.5, color=col, label=f"{m['short_name']} ({m['age_last']}y)")
+        axes[0].plot([2, 3, 4, 5], [m["last_ovr"]] + pred_o, linestyle="--", marker="*", markersize=9, linewidth=2.3, color=col)
+        axes[0].annotate(f"{pred_o[-1]:.1f}", (5, pred_o[-1]), textcoords="offset points", xytext=(6, 0),
+                         va="center", fontweight="bold", fontsize=9, color=col)
+
+    axes[0].axvline(2.0, color="#9ca3af", linestyle=":", linewidth=1.2)
+    axes[0].set_xticks(x_ticks)
+    axes[0].set_xticklabels(x_labels)
+    all_v = ma["input_overalls"] + ova + mb["input_overalls"] + ovb
+    axes[0].set_ylim(max(40, min(all_v) - 6), min(99, max(all_v) + 6))
+    axes[0].set_xlim(-0.2, 5.55)
+    axes[0].set_ylabel("Overall Puanı")
+    axes[0].set_title(f"Kafa Kafaya 6 Sezonluk Kariyer Kıyaslaması ({model_display})", fontweight="bold")
+    axes[0].grid(True, alpha=0.25)
+    axes[0].legend(loc="best", fontsize=9)
+
+    # Right panel: 3-year trend probability side-by-side
+    x_c = np.arange(3)
+    w = 0.34
+    axes[1].bar(x_c - w / 2, pa * 100.0, w, color="#18181b", label=ma["short_name"])
+    axes[1].bar(x_c + w / 2, pb * 100.0, w, color="#d97706", label=mb["short_name"])
+    for i in range(3):
+        axes[1].text(x_c[i] - w / 2, pa[i] * 100 + 1.2, f"%{pa[i]*100:.0f}", ha="center", fontsize=8.5, fontweight="bold")
+        axes[1].text(x_c[i] + w / 2, pb[i] * 100 + 1.2, f"%{pb[i]*100:.0f}", ha="center", fontsize=8.5, fontweight="bold", color="#b45309")
+    axes[1].set_xticks(x_c)
+    axes[1].set_xticklabels(TREND_LABELS)
+    axes[1].set_ylim(0, 105)
+    axes[1].set_ylabel("Olasılık (%)")
+    axes[1].set_title("3 Yıllık Kariyer Trendi Olasılıkları", fontweight="bold")
+    axes[1].grid(True, alpha=0.25, axis="y")
+    axes[1].legend()
+
+    plt.tight_layout()
+    return card_a, card_b, fig
 
 
 def simulate_custom_player(
@@ -512,114 +657,166 @@ def simulate_custom_player(
     return card_html, fig
 
 
-def find_choice(choices: list[str], keyword: str) -> str:
-    return next((c for c in choices if keyword.lower() in c.lower()), choices[0])
-
-
 def build_demo() -> gr.Blocks:
-    default_future = find_choice(BACKEND.future_choices, "Lamine Yamal")
-    default_test = find_choice(BACKEND.test_choices, "Cristiano Ronaldo")
+    default_future = find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "lamine yamal")
+    default_test = find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "cristiano ronaldo")
     default_model = BACKEND.default_model
 
     future_presets = [
-        ("Lamine Yamal (19y • Yükseliş)", find_choice(BACKEND.future_choices, "Lamine Yamal")),
-        ("Kenan Yıldız (21y • Yükseliş)", find_choice(BACKEND.future_choices, "Kenan Yıldız")),
-        ("Arda Güler (21y • Stabil)", find_choice(BACKEND.future_choices, "Arda Güler")),
-        ("Mason Greenwood (24y)", find_choice(BACKEND.future_choices, "Mason Greenwood")),
+        ("Lamine Yamal (19y • Yükseliş)", find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "lamine yamal")),
+        ("Kenan Yıldız (21y • Yükseliş)", find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "kenan yildiz")),
+        ("Arda Güler (21y • Stabil)", find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "arda guler")),
+        ("Mason Greenwood (24y)", find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "mason greenwood")),
     ]
     test_presets = [
-        ("Cristiano Ronaldo", find_choice(BACKEND.test_choices, "Cristiano Ronaldo")),
-        ("L. Messi", find_choice(BACKEND.test_choices, "L. Messi")),
-        ("K. Mbappé", find_choice(BACKEND.test_choices, "K. Mbappé")),
-        ("V. Osimhen", find_choice(BACKEND.test_choices, "V. Osimhen")),
-        ("D. Vlahović", find_choice(BACKEND.test_choices, "D. Vlahović")),
-        ("M. Salah", find_choice(BACKEND.test_choices, "M. Salah")),
-        ("H. Kane", find_choice(BACKEND.test_choices, "H. Kane")),
+        ("Cristiano Ronaldo", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "cristiano ronaldo")),
+        ("L. Messi", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "l. messi")),
+        ("K. Mbappé", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "k. mbappe")),
+        ("V. Osimhen", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "v. osimhen")),
+        ("D. Vlahović", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "d. vlahovic")),
+        ("M. Salah", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "m. salah")),
+        ("H. Kane", find_exact_label(BACKEND.test_all_labels, BACKEND.test_search_keys, "h. kane")),
     ]
+    h2h_presets = [
+        (
+            "Lamine Yamal vs. Kenan Yıldız",
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "lamine yamal"),
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "kenan yildiz"),
+        ),
+        (
+            "Arda Güler vs. Mason Greenwood",
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "arda guler"),
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "mason greenwood"),
+        ),
+        (
+            "Vlahović vs. Osimhen",
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "dusan vlahovic"),
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "victor osimhen"),
+        ),
+        (
+            "Mbappé vs. Haaland",
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "kylian mbappe"),
+            find_exact_label(BACKEND.future_all_labels, BACKEND.future_search_keys, "erling haaland"),
+        ),
+    ]
+
+    init_future_choices = BACKEND.search_future("")
+    if default_future not in init_future_choices:
+        init_future_choices = [default_future] + init_future_choices
+    init_test_choices = BACKEND.search_test("")
+    if default_test not in init_test_choices:
+        init_test_choices = [default_test] + init_test_choices
+
+    n_fc27 = len(BACKEND.future_all_labels)
+    n_test = len(BACKEND.test_all_labels)
 
     with gr.Blocks(title="FIFA 15–EA FC 27 | 3 Yıllık Kariyer Tahmin Sistemi") as demo:
         gr.Markdown(
-            """
+            f"""
             # Derin Öğrenme ile 3 Yıllık FIFA / EA FC Kariyer ve Reyting Tahmin Sistemi
             **13 Sezon Gerçek Veri (FIFA 15 – EA FC 27)** | *Seq2Seq Encoder–Decoder + Attention, BiLSTM, GRU, Transformer*  
-            **Kör Test:** FIFA 22–24 → Gerçek **EA FC 25, 26, 27** doğrulaması &nbsp;|&nbsp; **Gelecek Öngörüsü:** Gerçek EA FC 25–27 → **EA FC 28, 29, 30**
+            **Kör Test:** {n_test:,} oyuncu (FIFA 22–24 → Gerçek **FC 25–27**) &nbsp;|&nbsp; **Canlı Katalog:** **{n_fc27:,}** EA FC 27 oyuncusu (→ **FC 28–30**)
             """
         )
 
         with gr.Tabs():
-            # TAB 1: Live EA FC 28-29-30 Forecast from real FC 25-26-27
-            with gr.Tab("EA FC 28–29–30 Gelecek Tahmini"):
+            # TAB 1: Live EA FC 28-29-30 Forecast (ALL 17,849 FC 27 players)
+            with gr.Tab(f"EA FC 28–30 Gelecek Tahmini ({n_fc27:,} Oyuncu)"):
                 gr.Markdown(
-                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini:"
+                    f"EA FC 27'deki **tüm {n_fc27:,} erkek futbolcu** (262 Türk oyuncu ve tüm Süper Lig kadroları dahil) arasında oyuncu adı, kulüp veya ülke yazarak anında ara:"
                 )
                 with gr.Row():
                     f_preset_btns = [gr.Button(lbl, size="sm") for lbl, _ in future_presets]
                 with gr.Row():
+                    f_search = gr.Textbox(
+                        placeholder="Ara: oyuncu, kulüp veya ülke (örn. besiktas, galatasaray, calhanoglu, yusuf, turkey)...",
+                        label="Anlık Arama (Türkçe harf zorunlu değil)",
+                        scale=2,
+                    )
                     f_player = gr.Dropdown(
-                        choices=BACKEND.future_choices,
+                        choices=init_future_choices,
                         value=default_future,
-                        label="Futbolcu Seç (Yazarak Ara)",
+                        label="Eşleşen Futbolcular",
                         scale=3,
                     )
                     f_model = gr.Dropdown(
                         choices=list(BACKEND.models.keys()),
                         value=default_model,
-                        label="Derin Öğrenme Mimarisi",
+                        label="Mimari",
                         scale=2,
                     )
-                    f_cmp = gr.Checkbox(value=False, label="Diğer Mimarileri Grafikte Karşılaştır", scale=1)
-                    f_btn = gr.Button("Tahmin Et", variant="primary", scale=1)
+                    f_cmp = gr.Checkbox(value=False, label="Diğer Mimarileri Karşılaştır", scale=1)
                 with gr.Row():
                     f_card = gr.HTML()
                     f_plot = gr.Plot()
 
-                f_btn.click(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+                def on_f_search(query, m_disp, cmp):
+                    matches = BACKEND.search_future(query)
+                    top = matches[0]
+                    card, fig = predict_future_28_30(top, m_disp, cmp)
+                    return gr.update(choices=matches, value=top), card, fig
+
+                f_search.change(on_f_search, [f_search, f_model, f_cmp], [f_player, f_card, f_plot])
                 f_player.input(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
                 f_model.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
                 f_cmp.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
                 for btn, (_, target_lbl) in zip(f_preset_btns, future_presets):
-                    btn.click(
-                        lambda m, cmp, t=target_lbl: (t, *predict_future_28_30(t, m, cmp)),
-                        [f_model, f_cmp],
-                        [f_player, f_card, f_plot],
-                    )
+                    def make_f_cb(t=target_lbl):
+                        def _cb(m_disp, cmp):
+                            choices = [t] + [c for c in BACKEND.search_future("") if c != t]
+                            card, fig = predict_future_28_30(t, m_disp, cmp)
+                            return "", gr.update(choices=choices, value=t), card, fig
+                        return _cb
+                    btn.click(make_f_cb(), [f_model, f_cmp], [f_search, f_player, f_card, f_plot])
 
-            # TAB 2: Unseen Real EA FC 25-26-27 Test Verification
-            with gr.Tab("Gerçek EA FC 25–26–27 Test Doğrulama"):
+            # TAB 2: Unseen Real EA FC 25-26-27 Test Verification (ALL 5,126 test players)
+            with gr.Tab(f"Gerçek FC 25–27 Test Doğrulama ({n_test:,} Oyuncu)"):
                 gr.Markdown(
-                    "Modelin eğitimde **hiç görmediği** 3 gerçek sezon (**EA FC 25, FC 26, FC 27**) üzerindeki kör tahminlerinin gerçek EA Sports puanlarıyla karşılaştırması:"
+                    f"Modelin eğitimde **hiç görmediği** {n_test:,} test oyuncusunun tamamında 3 yıllık kör tahmin vs. gerçek EA FC 25–26–27 puanları:"
                 )
                 with gr.Row():
                     t_preset_btns = [gr.Button(lbl, size="sm") for lbl, _ in test_presets]
                 with gr.Row():
+                    t_search = gr.Textbox(
+                        placeholder="Test oyuncusu veya kulüp ara (örn. ronaldo, osimhen, kadioglu, liverpool)...",
+                        label="Test Setinde Ara",
+                        scale=2,
+                    )
                     t_player = gr.Dropdown(
-                        choices=BACKEND.test_choices,
+                        choices=init_test_choices,
                         value=default_test,
-                        label="Test Oyuncusu Seç (FIFA 22–24 → Gerçek FC 25, 26, 27)",
+                        label="Eşleşen Test Oyuncuları (FIFA 22–24 → FC 25–27)",
                         scale=3,
                     )
                     t_model = gr.Dropdown(
                         choices=list(BACKEND.models.keys()),
                         value=default_model,
-                        label="Derin Öğrenme Mimarisi",
+                        label="Mimari",
                         scale=2,
                     )
-                    t_cmp = gr.Checkbox(value=False, label="Diğer Mimarileri Grafikte Karşılaştır", scale=1)
-                    t_btn = gr.Button("Karşılaştır", variant="primary", scale=1)
+                    t_cmp = gr.Checkbox(value=False, label="Diğer Mimarileri Karşılaştır", scale=1)
                 with gr.Row():
                     t_card = gr.HTML()
                     t_plot = gr.Plot()
 
-                t_btn.click(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+                def on_t_search(query, m_disp, cmp):
+                    matches = BACKEND.search_test(query)
+                    top = matches[0]
+                    card, fig = predict_test_25_27(top, m_disp, cmp)
+                    return gr.update(choices=matches, value=top), card, fig
+
+                t_search.change(on_t_search, [t_search, t_model, t_cmp], [t_player, t_card, t_plot])
                 t_player.input(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
                 t_model.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
                 t_cmp.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
                 for btn, (_, target_lbl) in zip(t_preset_btns, test_presets):
-                    btn.click(
-                        lambda m, cmp, t=target_lbl: (t, *predict_test_25_27(t, m, cmp)),
-                        [t_model, t_cmp],
-                        [t_player, t_card, t_plot],
-                    )
+                    def make_t_cb(t=target_lbl):
+                        def _cb(m_disp, cmp):
+                            choices = [t] + [c for c in BACKEND.search_test("") if c != t]
+                            card, fig = predict_test_25_27(t, m_disp, cmp)
+                            return "", gr.update(choices=choices, value=t), card, fig
+                        return _cb
+                    btn.click(make_t_cb(), [t_model, t_cmp], [t_search, t_player, t_card, t_plot])
 
             # TAB 3: Custom Player What-If Simulator
             with gr.Tab("Kendi Oyuncunu Simüle Et (What-If)"):
@@ -671,9 +868,70 @@ def build_demo() -> gr.Blocks:
                 c_btn_young.click(apply_young, [c_model], c_preset_outs)
                 c_btn_vet.click(apply_vet, [c_model], c_preset_outs)
 
+            # TAB 4: Head-to-Head Player Comparison (Any 2 of 17,849 FC 27 players!)
+            with gr.Tab("İki Oyuncuyu Karşılaştır (Head-to-Head)"):
+                gr.Markdown(
+                    f"Tüm **{n_fc27:,}** EA FC 27 futbolcusu arasından herhangi iki oyuncuyu seçip 6 sezonluk kariyer eğrilerini ve altın kartlarını yan yana kıyasla:"
+                )
+                with gr.Row():
+                    h_preset_btns = [gr.Button(lbl, size="sm") for lbl, _, _ in h2h_presets]
+                with gr.Row():
+                    ha_search = gr.Textbox(placeholder="Oyuncu A ara...", label="Oyuncu A Ara", scale=1)
+                    ha_player = gr.Dropdown(
+                        choices=init_future_choices,
+                        value=h2h_presets[0][1],
+                        label="Oyuncu A",
+                        scale=2,
+                    )
+                    hb_search = gr.Textbox(placeholder="Oyuncu B ara...", label="Oyuncu B Ara", scale=1)
+                    hb_player = gr.Dropdown(
+                        choices=init_future_choices,
+                        value=h2h_presets[0][2],
+                        label="Oyuncu B",
+                        scale=2,
+                    )
+                    h_model = gr.Dropdown(
+                        choices=list(BACKEND.models.keys()),
+                        value=default_model,
+                        label="Mimari",
+                        scale=1,
+                    )
+                with gr.Row():
+                    h_card_a = gr.HTML()
+                    h_card_b = gr.HTML()
+                h_plot = gr.Plot()
+
+                def on_ha_search(q, other_lbl, m_disp):
+                    matches = BACKEND.search_future(q)
+                    top = matches[0]
+                    ca, cb, fig = compare_two_players(top, other_lbl, m_disp)
+                    return gr.update(choices=matches, value=top), ca, cb, fig
+
+                def on_hb_search(q, other_lbl, m_disp):
+                    matches = BACKEND.search_future(q)
+                    top = matches[0]
+                    ca, cb, fig = compare_two_players(other_lbl, top, m_disp)
+                    return gr.update(choices=matches, value=top), ca, cb, fig
+
+                ha_search.change(on_ha_search, [ha_search, hb_player, h_model], [ha_player, h_card_a, h_card_b, h_plot])
+                hb_search.change(on_hb_search, [hb_search, ha_player, h_model], [hb_player, h_card_a, h_card_b, h_plot])
+                ha_player.input(compare_two_players, [ha_player, hb_player, h_model], [h_card_a, h_card_b, h_plot])
+                hb_player.input(compare_two_players, [ha_player, hb_player, h_model], [h_card_a, h_card_b, h_plot])
+                h_model.change(compare_two_players, [ha_player, hb_player, h_model], [h_card_a, h_card_b, h_plot])
+                for btn, (_, la, lb) in zip(h_preset_btns, h2h_presets):
+                    def make_h_cb(a=la, b=lb):
+                        def _cb(m_disp):
+                            ch_a = [a] + [c for c in BACKEND.search_future("") if c != a]
+                            ch_b = [b] + [c for c in BACKEND.search_future("") if c != b]
+                            ca, cb, fig = compare_two_players(a, b, m_disp)
+                            return "", gr.update(choices=ch_a, value=a), "", gr.update(choices=ch_b, value=b), ca, cb, fig
+                        return _cb
+                    btn.click(make_h_cb(), [h_model], [ha_search, ha_player, hb_search, hb_player, h_card_a, h_card_b, h_plot])
+
         demo.load(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
         demo.load(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
         demo.load(simulate_custom_player, c_inputs, [c_card, c_plot])
+        demo.load(compare_two_players, [ha_player, hb_player, h_model], [h_card_a, h_card_b, h_plot])
 
     return demo
 
