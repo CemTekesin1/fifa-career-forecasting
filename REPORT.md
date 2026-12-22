@@ -97,11 +97,11 @@ Ardışık derin öğrenme modelleri (**GRU** ve **Seq2Seq + Attention**), hem k
   - *D. Vlahović (23y):* Gerçek `[84, 82, 81]` vs Tahmin `[83.2, 83.3, 83.1]` (`Stabil/Düşüş`)
   - *M. Salah (31y):* Gerçek `[89, 91, 87]` vs Tahmin `[88.5, 87.8, 86.9]` (`Düşüş/Düşüş`)
   - *H. Kane (29y):* Gerçek `[90, 89, 90]` vs Tahmin `[89.5, 88.8, 87.8]` (`Düşüş/Stabil`)
-- **Canlı Gelecek Öngörüleri (`EA FC 25–27 → EA FC 28–30`):**
-  - *Mason Greenwood (24y, `79→82→83`):* `82.8 → 82.4 → 82.0` *(FIFA 23'te oyunda olmadığı için doğrudan FC 25–27 → 28–30 gelecek penceresinde değerlendirilmiştir)*
-  - *Lamine Yamal (19y, `81→89→90`):* `90.8 → 91.5 → 91.9` (`Yükseliş`)
-  - *Kenan Yıldız (20y, `80→80→83`):* `83.4 → 83.6 → 83.6` (`Yükseliş`)
-  - *Arda Güler (22y, `79→77→77`):* `76.8 → 76.5 → 76.2` (`Düşüş`)
+- **Canlı Gelecek Öngörüleri (`EA FC 25–27 → EA FC 28–30`, Seq2Seq + Attention):**
+  - *Mason Greenwood (24y, `79→82→83`):* `82.8 → 82.3 → 81.5` *(FIFA 23'te oyunda olmadığı için doğrudan FC 25–27 → 28–30 gelecek penceresinde değerlendirilmiştir)*
+  - *Lamine Yamal (19y, `81→89→90`):* `91.0 → 91.7 → 92.1` (`Yükseliş`)
+  - *Kenan Yıldız (21y, `70→79→84`):* `84.9 → 85.5 → 85.8` (`Yükseliş`)
+  - *Arda Güler (21y, `78→81→83`):* `83.2 → 83.3 → 83.0` (`Stabil`)
 
 ---
 

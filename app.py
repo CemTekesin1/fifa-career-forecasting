@@ -115,11 +115,11 @@ class DemoBackend:
                 self.test_label_to_idx[lbl] = idx
                 self.test_choices.append(lbl)
 
-        # Pick best default model name
-        best_key = self.bench.get("best_model_key", "seq2seq_attention")
-        self.default_model = next(
-            (name for name, k in MODEL_OPTIONS.items() if k == best_key and name in self.models),
-            list(self.models.keys())[0],
+        # Default to Seq2Seq + Attention (best 3-yr MAE & R2 + live Attention weights)
+        self.default_model = (
+            "Seq2Seq + Attention"
+            if "Seq2Seq + Attention" in self.models
+            else list(self.models.keys())[0]
         )
 
     @torch.no_grad()
@@ -275,6 +275,7 @@ def render_3yr_plot(
     player_name: str,
     model_name: str,
     actual_ovrs: list[int] | None = None,
+    compare_curves: dict[str, list[float]] | None = None,
 ):
     fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.3), dpi=130)
     fig.patch.set_facecolor("#ffffff")
@@ -286,30 +287,44 @@ def render_3yr_plot(
 
     # Real past
     axes[0].plot(x_in, input_overalls, marker="o", linewidth=2.6, markersize=8, color="#111111", label="Gerçek Geçmiş")
-    # 3-Year Forecast
+    # 3-Year Forecast (selected model)
     x_conn = np.concatenate([[x_in[-1]], x_tg])
     y_conn = np.concatenate([[input_overalls[-1]], pred_ovrs])
-    axes[0].plot(x_conn, y_conn, linestyle="--", marker="*", markersize=11, linewidth=2.5, color="#52525b", label="3 Yıllık Tahmin")
+    axes[0].plot(x_conn, y_conn, linestyle="--", marker="*", markersize=11, linewidth=2.6, color="#d97706", label=f"Seçili: {model_name}")
+
+    # Optional multi-architecture overlay
+    if compare_curves:
+        cmp_styles = [
+            ("#2563eb", ":", "o"),
+            ("#7c3aed", "-.", "^"),
+            ("#dc2626", ":", "d"),
+        ]
+        for (c_name, c_vals), (col, ls, mk) in zip(compare_curves.items(), cmp_styles):
+            y_c = np.concatenate([[input_overalls[-1]], c_vals])
+            axes[0].plot(x_conn, y_c, linestyle=ls, marker=mk, markersize=5.5, linewidth=1.7, color=col, alpha=0.88, label=c_name)
 
     # Uncertainty cone (empirical horizon MAE ~ 1.4, 2.0, 2.5)
     unc = np.array([0.0, 1.4, 2.0, 2.5])
-    axes[0].fill_between(x_conn, y_conn - unc, y_conn + unc, color="#71717a", alpha=0.16, label="Tahmin Belirsizlik Bandı")
+    axes[0].fill_between(x_conn, y_conn - unc, y_conn + unc, color="#d97706", alpha=0.12, label="Belirsizlik Bandı")
 
     # Real future (when verifying FC 25-26-27 on Test Set!)
     if actual_ovrs is not None:
         y_act_conn = np.concatenate([[input_overalls[-1]], actual_ovrs])
-        axes[0].plot(x_conn, y_act_conn, marker="s", markersize=7.5, linewidth=2.3, color="#27ae60", label="Gerçek FC 25–27")
+        axes[0].plot(x_conn, y_act_conn, marker="s", markersize=7.5, linewidth=2.4, color="#16a34a", label="Gerçek FC 25–27")
         for x_i, val in zip(x_tg, actual_ovrs):
             axes[0].annotate(f"{val}", (x_i, val), textcoords="offset points", xytext=(0, -15),
-                             ha="center", fontweight="bold", fontsize=8.5, color="#1e8449")
+                             ha="center", fontweight="bold", fontsize=8.5, color="#15803d")
 
     for x_i, val in zip(x_in, input_overalls):
         axes[0].annotate(str(val), (x_i, val), textcoords="offset points", xytext=(0, 8), ha="center", fontweight="bold")
     for x_i, val in zip(x_tg, pred_ovrs):
         axes[0].annotate(f"{val:.1f}", (x_i, val), textcoords="offset points", xytext=(0, 9),
-                         ha="center", fontweight="bold", color="#c0392b")
+                         ha="center", fontweight="bold", color="#b45309")
 
     all_vals = list(input_overalls) + list(pred_ovrs) + (list(actual_ovrs) if actual_ovrs is not None else [])
+    if compare_curves:
+        for c_vals in compare_curves.values():
+            all_vals.extend(c_vals)
     axes[0].set_ylim(max(40, min(all_vals) - 7), min(99, max(all_vals) + 7))
     axes[0].set_xticks(list(x_in) + list(x_tg))
     axes[0].set_xticklabels(in_labels + tg_labels)
@@ -345,12 +360,23 @@ def render_3yr_plot(
     return fig
 
 
-def predict_future_28_30(player_label: str, model_display: str):
+def get_compare_curves(x_scaled_single: np.ndarray, last_ovr: float, selected_model: str) -> dict[str, list[float]]:
+    candidates = ["Seq2Seq + Attention", "GRU", "Temporal Transformer", "MLP Baseline"]
+    out = {}
+    for name in candidates:
+        if name != selected_model and name in BACKEND.models:
+            d, _, _ = BACKEND.infer(x_scaled_single, name)
+            out[name] = [float(np.clip(last_ovr + x, 40.0, 99.0)) for x in d]
+    return out
+
+
+def predict_future_28_30(player_label: str, model_display: str, compare_all: bool = False):
     idx = BACKEND.future_label_to_idx[player_label]
     m = BACKEND.future_meta[idx]
     deltas, probs, attn = BACKEND.infer(BACKEND.X_future[idx], model_display)
     pred_ovrs = [float(np.clip(m["last_ovr"] + d, 40.0, 99.0)) for d in deltas]
     trend_idx = int(np.argmax(probs))
+    cmp = get_compare_curves(BACKEND.X_future[idx], m["last_ovr"], model_display) if compare_all else None
 
     card_html = render_fifa_card_3yr(
         name=m["short_name"],
@@ -375,16 +401,18 @@ def predict_future_28_30(player_label: str, model_display: str):
         attn=attn,
         player_name=m["short_name"],
         model_name=model_display,
+        compare_curves=cmp,
     )
     return card_html, fig
 
 
-def predict_test_25_27(player_label: str, model_display: str):
+def predict_test_25_27(player_label: str, model_display: str, compare_all: bool = False):
     idx = BACKEND.test_label_to_idx[player_label]
     m = BACKEND.test_meta[idx]
     deltas, probs, attn = BACKEND.infer(BACKEND.X_test[idx], model_display)
     pred_ovrs = [float(np.clip(m["last_ovr"] + d, 40.0, 99.0)) for d in deltas]
     trend_idx = int(np.argmax(probs))
+    cmp = get_compare_curves(BACKEND.X_test[idx], m["last_ovr"], model_display) if compare_all else None
 
     card_html = render_fifa_card_3yr(
         name=m["short_name"],
@@ -411,6 +439,7 @@ def predict_test_25_27(player_label: str, model_display: str):
         player_name=m["short_name"],
         model_name=model_display,
         actual_ovrs=m["future_overalls"],
+        compare_curves=cmp,
     )
     return card_html, fig
 
@@ -485,7 +514,7 @@ def simulate_custom_player(
 
 def build_demo() -> gr.Blocks:
     default_future = next(
-        (c for c in BACKEND.future_choices if "Mbappé" in c or "Osimhen" in c or "Vlahović" in c),
+        (c for c in BACKEND.future_choices if "Lamine Yamal" in c or "Kenan Yıldız" in c or "Mbappé" in c),
         BACKEND.future_choices[0],
     )
     default_test = next(
@@ -494,45 +523,47 @@ def build_demo() -> gr.Blocks:
     )
     default_model = BACKEND.default_model
 
-    with gr.Blocks(title="FIFA 15–EA FC 27 → FC 28–30 Derin Öğrenme Kariyer Tahmin Sistemi") as demo:
+    with gr.Blocks(title="FIFA 15–EA FC 27 | 3 Yıllık Kariyer Tahmin Sistemi") as demo:
         gr.Markdown(
             """
-            # ⚽ Derin Öğrenme ile 3 Yıllık FIFA / EA FC Kariyer ve Reyting Tahmin Sistemi
-            **13 Sezon Gerçek Veri (FIFA 15 → EA FC 27)** • *Seq2Seq Encoder–Decoder + Attention, BiLSTM, GRU, Transformer*  
-            **Bilimsel Test:** FIFA 22–24 → Gerçek **EA FC 25, 26, 27** doğrulaması &nbsp;|&nbsp; **Canlı Gelecek Tahmini:** Gerçek EA FC 25–27 → **EA FC 28, 29, 30**
+            # Derin Öğrenme ile 3 Yıllık FIFA / EA FC Kariyer ve Reyting Tahmin Sistemi
+            **13 Sezon Gerçek Veri (FIFA 15 – EA FC 27)** | *Seq2Seq Encoder–Decoder + Attention, BiLSTM, GRU, Transformer*  
+            **Kör Test:** FIFA 22–24 → Gerçek **EA FC 25, 26, 27** doğrulaması &nbsp;|&nbsp; **Gelecek Öngörüsü:** Gerçek EA FC 25–27 → **EA FC 28, 29, 30**
             """
         )
 
         with gr.Tabs():
             # TAB 1: Live EA FC 28-29-30 Forecast from real FC 25-26-27
-            with gr.Tab("🔮 EA FC 28–29–30 Gelecek Tahmini (Canlı Demo)"):
+            with gr.Tab("EA FC 28–29–30 Gelecek Tahmini"):
                 gr.Markdown(
-                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini (*Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Mason Greenwood, Salah, Kane* dahil):"
+                    "Gerçek **EA FC 25 → 26 → 27** geçmişine bakarak gelecek 3 sezonun (**EA FC 28, 29, 30**) reyting ve kariyer yönü tahmini (*Lamine Yamal, Kenan Yıldız, Arda Güler, Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Mason Greenwood, Salah, Kane* dahil):"
                 )
                 with gr.Row():
                     f_player = gr.Dropdown(
                         choices=BACKEND.future_choices,
                         value=default_future,
-                        label="Futbolcu Seç (En İyi 1.500+ & Tüm Türk Oyuncular — Yazarak Ara)",
+                        label="Futbolcu Seç (Yazarak Ara)",
                         scale=3,
                     )
                     f_model = gr.Dropdown(
                         choices=list(BACKEND.models.keys()),
                         value=default_model,
                         label="Derin Öğrenme Mimarisi",
-                        scale=1,
+                        scale=2,
                     )
-                    f_btn = gr.Button("28–30 Tahmin Et", variant="primary", scale=1)
+                    f_cmp = gr.Checkbox(value=False, label="Diğer Mimarileri Grafikte Karşılaştır", scale=1)
+                    f_btn = gr.Button("Tahmin Et", variant="primary", scale=1)
                 with gr.Row():
                     f_card = gr.HTML()
                     f_plot = gr.Plot()
 
-                f_btn.click(predict_future_28_30, [f_player, f_model], [f_card, f_plot])
-                f_player.change(predict_future_28_30, [f_player, f_model], [f_card, f_plot])
-                f_model.change(predict_future_28_30, [f_player, f_model], [f_card, f_plot])
+                f_btn.click(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+                f_player.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+                f_model.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+                f_cmp.change(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
 
             # TAB 2: Unseen Real EA FC 25-26-27 Test Verification
-            with gr.Tab("✅ Gerçek EA FC 25–26–27 Doğrulama (Test Seti)"):
+            with gr.Tab("Gerçek EA FC 25–26–27 Test Doğrulama"):
                 gr.Markdown(
                     "Modelin eğitimde **hiç görmediği** 3 gerçek sezon (**EA FC 25, FC 26, FC 27**) üzerindeki kör tahminlerinin gerçek EA Sports puanlarıyla karşılaştırması:"
                 )
@@ -547,19 +578,21 @@ def build_demo() -> gr.Blocks:
                         choices=list(BACKEND.models.keys()),
                         value=default_model,
                         label="Derin Öğrenme Mimarisi",
-                        scale=1,
+                        scale=2,
                     )
-                    t_btn = gr.Button("Gerçekle Karşılaştır", variant="primary", scale=1)
+                    t_cmp = gr.Checkbox(value=False, label="Diğer Mimarileri Grafikte Karşılaştır", scale=1)
+                    t_btn = gr.Button("Karşılaştır", variant="primary", scale=1)
                 with gr.Row():
                     t_card = gr.HTML()
                     t_plot = gr.Plot()
 
-                t_btn.click(predict_test_25_27, [t_player, t_model], [t_card, t_plot])
-                t_player.change(predict_test_25_27, [t_player, t_model], [t_card, t_plot])
-                t_model.change(predict_test_25_27, [t_player, t_model], [t_card, t_plot])
+                t_btn.click(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+                t_player.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+                t_model.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+                t_cmp.change(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
 
             # TAB 3: Custom Player What-If Simulator
-            with gr.Tab("🎛️ Kendi Oyuncunu Simüle Et (What-If)"):
+            with gr.Tab("Kendi Oyuncunu Simüle Et (What-If)"):
                 with gr.Row():
                     with gr.Column(scale=1):
                         c_name = gr.Textbox(value="Genç Yıldız", label="Oyuncu Adı")
@@ -588,8 +621,8 @@ def build_demo() -> gr.Blocks:
                 ]
                 c_btn.click(simulate_custom_player, c_inputs, [c_card, c_plot])
 
-        demo.load(predict_future_28_30, [f_player, f_model], [f_card, f_plot])
-        demo.load(predict_test_25_27, [t_player, t_model], [t_card, t_plot])
+        demo.load(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
+        demo.load(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
 
     return demo
 

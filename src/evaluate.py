@@ -300,24 +300,25 @@ def main():
                 "avg_err": round(float(abs_err_avg[i]), 2),
             })
 
-    # Also compute live FC 28-30 highlight forecasts (incl. Mason Greenwood, Yamal, Arda Güler, Kenan Yıldız)
+    # Also compute live FC 28-30 highlight forecasts using Seq2Seq + Attention (best 3-yr MAE & R2 + interpretable)
     import torch
     from models import build_model
     with open(PROC_DIR / "future28_30_meta.json", "r", encoding="utf-8") as f:
         fut_meta = json.load(f)
     X_fut = npz_data["X_future28_30"]
-    ckpt = torch.load(OUT_DIR / "models" / f"{best_key}.pt", map_location="cpu", weights_only=True)
-    best_model = build_model(best_key, input_dim=ckpt["input_dim"], seq_len=ckpt["seq_len"], horizon=ckpt.get("horizon", 3))
-    best_model.load_state_dict(ckpt["state_dict"])
-    best_model.eval()
+    fut_model_key = "seq2seq_attention"
+    ckpt = torch.load(OUT_DIR / "models" / f"{fut_model_key}.pt", map_location="cpu", weights_only=True)
+    fut_model = build_model(fut_model_key, input_dim=ckpt["input_dim"], seq_len=ckpt["seq_len"], horizon=ckpt.get("horizon", 3))
+    fut_model.load_state_dict(ckpt["state_dict"])
+    fut_model.eval()
     fut_pid_to_idx = {m["player_id"]: i for i, m in enumerate(fut_meta)}
     future_highlights = []
-    for pid, label in [(246147, "Mason Greenwood"), (277643, "Lamine Yamal"), (270673, "Kenan Yıldız"), (268438, "Arda Güler")]:
+    for pid, label in [(246147, "Mason Greenwood"), (277643, "Lamine Yamal"), (277954, "Kenan Yıldız"), (264309, "Arda Güler")]:
         if pid in fut_pid_to_idx:
             idx_f = fut_pid_to_idx[pid]
             fm = fut_meta[idx_f]
             with torch.no_grad():
-                p_d, logits_f, _ = best_model(torch.from_numpy(X_fut[idx_f : idx_f + 1]))
+                p_d, logits_f, _ = fut_model(torch.from_numpy(X_fut[idx_f : idx_f + 1]))
             p_o = [round(float(np.clip(fm["last_ovr"] + d, 40.0, 99.0)), 1) for d in p_d.squeeze(0).numpy()]
             tr = CLASS_SHORT[int(torch.argmax(logits_f, dim=-1).item())]
             future_highlights.append({
