@@ -106,7 +106,13 @@ Ardışık derin öğrenme modelleri (**GRU** ve **Seq2Seq + Attention**), hem k
 ---
 
 ## 7. Canlı Demo ve Sonuç
-`app.py` (Gradio) arayüzü; (1) **EA FC 28–30** canlı gelecek tahmini (*Mason Greenwood, Ronaldo, Messi, Mbappé, Osimhen, Vlahović, Salah, Kane, Lamine Yamal, Kenan Yıldız, Arda Güler* dahil), (2) **EA FC 25–27** gerçek test doğrulaması ve (3) etkileşimli **What-If** oyuncu simülatörü ile 7 mimari arasında anlık karşılaştırma olanağı sunar.
+`app.py` (Gradio) arayüzü 4 etkileşimli sekme sunar:
+1. **EA FC 28–30 Gelecek Tahmini (`17.849` oyuncu):** EA FC 27'deki tüm erkek futbolcular (`9.190` tam 3 sezon + `8.659` 1–2 sezonluk yeni oyuncu şeffaf sol-padding etiketiyle; `262` Türk oyuncu dahil), Türkçe harf duyarsız oyuncu/kulüp araması, altın EA FC kartı, Temporal Attention ağırlıkları ve çoklu mimari üst üste grafik karşılaştırması.
+2. **Gerçek EA FC 25–27 Test Doğrulama (`5.126` oyuncu):** Modelin eğitimde hiç görmediği 3 sezon üzerindeki kör tahminlerinin gerçek EA FC 25–27 puanlarıyla karşılaştırması.
+3. **Kendi Oyuncunu Simüle Et (What-If):** Yaş, pozisyon ve 3 sezonluk form kaydırıcıları + tek tıkla 19 yaş Genç Yıldız ve 34 yaş Veteran senaryoları.
+4. **İki Oyuncuyu Karşılaştır (Head-to-Head):** Tüm 17.849 oyuncu arasından seçilen iki futbolcunun altın kartlarını ve 6 sezonluk kariyer eğrilerini yan yana karşılaştırma.
+
+Gelecek çalışmalarda FC 24 sonrası yaygınlaşan `PlayStyle+` özellikleri ile gerçek maç dakikası, xG ve sakatlık verilerinin çok modlu (multimodal) olarak eklenmesiyle özellikle 21 yaş altı genç oyunculardaki ani çıkışların tahmin doğruluğu daha da artırılabilir.
 
 ---
 
