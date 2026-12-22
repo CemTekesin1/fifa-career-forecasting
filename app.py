@@ -524,15 +524,17 @@ def build_demo() -> gr.Blocks:
     future_presets = [
         ("Lamine Yamal (19y • Yükseliş)", find_choice(BACKEND.future_choices, "Lamine Yamal")),
         ("Kenan Yıldız (21y • Yükseliş)", find_choice(BACKEND.future_choices, "Kenan Yıldız")),
-        ("Kylian Mbappé (27y • Zirve)", find_choice(BACKEND.future_choices, "Kylian Mbappé")),
+        ("Arda Güler (21y • Stabil)", find_choice(BACKEND.future_choices, "Arda Güler")),
         ("Mason Greenwood (24y)", find_choice(BACKEND.future_choices, "Mason Greenwood")),
-        ("Cristiano Ronaldo (41y • Veteran)", find_choice(BACKEND.future_choices, "Cristiano Ronaldo")),
     ]
     test_presets = [
-        ("Cristiano Ronaldo (FC 25–27)", find_choice(BACKEND.test_choices, "Cristiano Ronaldo")),
-        ("M. Salah (FC 25–27)", find_choice(BACKEND.test_choices, "M. Salah")),
-        ("K. Mbappé (FC 25–27)", find_choice(BACKEND.test_choices, "K. Mbappé")),
-        ("V. Osimhen (FC 25–27)", find_choice(BACKEND.test_choices, "V. Osimhen")),
+        ("Cristiano Ronaldo", find_choice(BACKEND.test_choices, "Cristiano Ronaldo")),
+        ("L. Messi", find_choice(BACKEND.test_choices, "L. Messi")),
+        ("K. Mbappé", find_choice(BACKEND.test_choices, "K. Mbappé")),
+        ("V. Osimhen", find_choice(BACKEND.test_choices, "V. Osimhen")),
+        ("D. Vlahović", find_choice(BACKEND.test_choices, "D. Vlahović")),
+        ("M. Salah", find_choice(BACKEND.test_choices, "M. Salah")),
+        ("H. Kane", find_choice(BACKEND.test_choices, "H. Kane")),
     ]
 
     with gr.Blocks(title="FIFA 15–EA FC 27 | 3 Yıllık Kariyer Tahmin Sistemi") as demo:
@@ -622,10 +624,13 @@ def build_demo() -> gr.Blocks:
             # TAB 3: Custom Player What-If Simulator
             with gr.Tab("Kendi Oyuncunu Simüle Et (What-If)"):
                 with gr.Row():
+                    c_btn_young = gr.Button("Genç Yıldız Senaryosu (19y • 72→77→82)", size="sm")
+                    c_btn_vet = gr.Button("Veteran Senaryosu (34y • 86→85→84)", size="sm")
+                with gr.Row():
                     with gr.Column(scale=1):
                         c_name = gr.Textbox(value="Genç Yıldız", label="Oyuncu Adı")
                         c_pos = gr.Radio(["FWD", "MID", "DEF", "GK"], value="MID", label="Pozisyon Grubu")
-                        c_age = gr.Slider(17, 39, value=20, step=1, label="EA FC 27 Yaşı")
+                        c_age = gr.Slider(17, 39, value=19, step=1, label="EA FC 27 Yaşı")
                         c_model = gr.Dropdown(choices=list(BACKEND.models.keys()), value=default_model, label="Model")
                     with gr.Column(scale=1):
                         c_o1 = gr.Slider(50, 95, value=72, step=1, label="EA FC 25 Overall (t-2)")
@@ -649,8 +654,26 @@ def build_demo() -> gr.Blocks:
                 ]
                 c_btn.click(simulate_custom_player, c_inputs, [c_card, c_plot])
 
+                def apply_young(m_disp):
+                    vals = ("Genç Yıldız", "MID", 19, 72, 77, 82, 84, 78, 82, 86, 58, 70)
+                    card, fig = simulate_custom_player(*vals, m_disp)
+                    return (*vals, card, fig)
+
+                def apply_vet(m_disp):
+                    vals = ("Tecrübeli Kaptan", "FWD", 34, 86, 85, 84, 74, 86, 80, 81, 42, 76)
+                    card, fig = simulate_custom_player(*vals, m_disp)
+                    return (*vals, card, fig)
+
+                c_preset_outs = [
+                    c_name, c_pos, c_age, c_o1, c_o2, c_o3,
+                    c_pac, c_sho, c_pas, c_dri, c_def, c_phy, c_card, c_plot,
+                ]
+                c_btn_young.click(apply_young, [c_model], c_preset_outs)
+                c_btn_vet.click(apply_vet, [c_model], c_preset_outs)
+
         demo.load(predict_future_28_30, [f_player, f_model, f_cmp], [f_card, f_plot])
         demo.load(predict_test_25_27, [t_player, t_model, t_cmp], [t_card, t_plot])
+        demo.load(simulate_custom_player, c_inputs, [c_card, c_plot])
 
     return demo
 
